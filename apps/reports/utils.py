@@ -1,6 +1,7 @@
 import io
 import math
 import random
+from collections import Counter
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from django.db import transaction
@@ -417,6 +418,34 @@ def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75):
     )
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+
+def place_unassigned_students():
+    """
+    Menempatkan siswa aktif yang belum punya ruang tanpa mengubah pembagian yang sudah ada.
+    Tiap siswa masuk ke ruang-sesi yang isinya paling sedikit (kapasitas tidak dihitung); bila sama,
+    dipilih sesi dengan teman sekelas terbanyak, lalu nama ruang dan sesi terkecil. Siswa ditempatkan
+    satu per satu agar tetap merata. Bila belum ada pembagian sama sekali, tidak ada yang ditempatkan.
+    """
+    active = StudentLogistic.objects.filter(student__status='aktif')
+    counts = Counter(active.values_list('room_name', 'session_name'))
+    if not counts:
+        return []
+    classmates = Counter(active.values_list('student__class_room_id', 'session_name'))
+    period = Counter(active.values_list('exam_period', flat=True)).most_common(1)[0][0]
+
+    students = (Student.objects.filter(status='aktif', logistics__isnull=True)
+                .select_related('class_room').order_by('class_room__name', 'full_name'))
+    placed = []
+    with transaction.atomic():
+        for student in students:
+            room, session = min(counts, key=lambda key: (
+                counts[key], -classmates[(student.class_room_id, key[1])], key[0], key[1]))
+            placed.append(StudentLogistic.objects.create(
+                student=student, room_name=room, session_name=session, exam_period=period))
+            counts[(room, session)] += 1
+            classmates[(student.class_room_id, session)] += 1
+    return placed
 
 
 def generate_logistics_excel(logistics_qs):

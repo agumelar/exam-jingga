@@ -40,7 +40,7 @@ from apps.accounts.policy import (
 )
 from apps.reports.session_actions import SessionActionError, perform_session_action
 from apps.exam_engine.eligibility import expected_students_for_exam
-from apps.reports.utils import LogisticsCapacityError
+from apps.reports.utils import LogisticsCapacityError, place_unassigned_students
 from apps.core.uploads import validated_image_extension
 
 
@@ -792,6 +792,23 @@ def logistics_generate_action(request):
     except Exception as e:
         messages.error(request, f"Gagal mengocok logistik: {str(e)}")
         return redirect('reports:logistics')
+
+
+@require_POST
+def logistics_place_action(request):
+    """Tempatkan siswa yang belum dapat ruang tanpa mengocok ulang siswa lain."""
+    if not is_school_admin(request.user):
+        return HttpResponseForbidden("Hanya admin dan kurikulum yang bisa mengatur ruang.")
+
+    placed = place_unassigned_students()
+    if placed:
+        detail = '; '.join(f"{p.student.full_name} ({p.student.nis}): {p.room_name} {p.session_name}" for p in placed)
+        messages.success(request, f"{len(placed)} siswa ditempatkan, siswa lain tidak berubah. {detail}. Cetak kartu untuk siswa ini.")
+    elif not active_logistics().exists():
+        messages.error(request, "Belum ada pembagian ruang. Gunakan Generate & Kocok dulu.")
+    else:
+        messages.info(request, "Semua siswa aktif sudah punya ruang.")
+    return redirect('reports:logistics')
 
 
 class LogisticsExportView(View):

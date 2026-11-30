@@ -47,6 +47,21 @@
     </div>
   </div>
 
+  {% if unassigned_count > 0 and allocated_count > 0 %}
+  <form method="post" action="{% url 'reports:logistics_place' %}"
+        class="rounded-3xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    {% csrf_token %}
+    <p class="text-sm text-stone-800 dark:text-stone-200">
+      {{ unassigned_count }} siswa aktif belum punya ruang. Mereka bisa dimasukkan ke ruang yang isinya paling sedikit tanpa mengubah ruang siswa lain.
+    </p>
+    <button type="submit"
+            class="shrink-0 inline-flex items-center justify-center gap-2 h-10 px-5 rounded-full bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
+      <i data-lucide="user-plus" class="w-4 h-4"></i>
+      <span>Tempatkan siswa yang belum dapat ruang</span>
+    </button>
+  </form>
+  {% endif %}
+
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
 
     <!-- LEFT: GENERATOR FORM -->
@@ -121,7 +136,7 @@
         <!-- Submit Button -->
         <button
           type="submit"
-          onclick="return confirm('Kocok ulang penempatan ruang dan sesi untuk seluruh siswa jenjang terpilih? Data lama akan digantikan.')"
+          onclick="return confirm('Kocok ulang ruang dan sesi untuk seluruh siswa jenjang terpilih? Semua siswa pindah ruang, jadi kartu yang sudah dicetak tidak berlaku lagi. Untuk siswa yang belum dapat ruang, pakai tombol Tempatkan.')"
           class="w-full bg-stone-900 dark:bg-white dark:text-stone-900 text-white py-3.5 rounded-2xl font-semibold text-xs tracking-wide shadow-xl hover:scale-[1.01] active:scale-95 transition cursor-pointer"
         >
           Generate & Kocok Sekarang

@@ -24,6 +24,7 @@ urlpatterns = [
     # Logistics Allocation
     path('logistics/', views.LogisticsView.as_view(), name='logistics'),
     path('logistics/generate/', views.logistics_generate_action, name='logistics_generate'),
+    path('logistics/place/', views.logistics_place_action, name='logistics_place'),
     path('logistics/export/', views.LogisticsExportView.as_view(), name='logistics_export'),
 
     # Institutional Settings
