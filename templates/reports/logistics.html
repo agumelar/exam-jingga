@@ -27,6 +27,17 @@
 {% block content %}
 <div class="space-y-6">
 
+  {% if messages %}
+  <div class="space-y-2">
+    {% for message in messages %}
+    <p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}"
+       class="rounded-2xl px-4 py-3 text-sm border {% if message.level_tag == 'error' %}bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200{% else %}bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-100{% endif %}">
+      {{ message }}
+    </p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <!-- Summary Stats Counter Cards -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
     <div class="bg-white dark:bg-stone-900 p-6 rounded-3xl border-b-4 border-blue-500 border-x border-t border-stone-200/80 dark:border-stone-800 shadow-xs">

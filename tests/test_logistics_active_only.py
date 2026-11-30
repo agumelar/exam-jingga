@@ -155,7 +155,8 @@ def test_place_action_reports_where_each_student_went(admin_client, allocated):
     Student.objects.create(nis='3994', full_name='Siswa Susulan', class_room=allocated['b'])
     response = admin_client.post(reverse('reports:logistics_place'), follow=True)
     html = response.content.decode()
-    assert 'Siswa Susulan' in html and 'RUANG 01' in html and 'SESI 2' in html
+    assert 'siswa ditempatkan, siswa lain tidak berubah' in html
+    assert 'Siswa Susulan (3994): RUANG 01 SESI 2' in html
     assert StudentLogistic.objects.count() == 10
 
 
@@ -171,3 +172,11 @@ def test_place_action_is_admin_only(client, allocated):
 @pytest.mark.django_db
 def test_full_shuffle_warns_that_printed_cards_become_invalid(admin_client, allocated):
     assert 'kartu yang sudah dicetak tidak berlaku lagi' in admin_client.get('/logistics/').content.decode()
+
+
+@pytest.mark.django_db
+def test_shuffle_capacity_error_is_shown_on_logistics_page(admin_client, allocated):
+    response = admin_client.post(reverse('reports:logistics_generate'),
+                                 {'levels': ['10', '11'], 'room_count': 1, 'capacity': 1, 'sessions_count': 1}, follow=True)
+    assert 'kurang dari' in response.content.decode()
+    assert StudentLogistic.objects.count() == 9
