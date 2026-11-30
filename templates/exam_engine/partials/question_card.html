@@ -43,21 +43,25 @@
 
     <!-- Question Image (with Tap-to-Zoom Lightbox) -->
     {% if current_item.question.image_url %}
-      <div 
-        class="relative group inline-block mb-6 cursor-pointer"
-        @click="lightboxImg = '{{ current_item.question.image_url }}'"
-      >
-        <img 
-          src="{{ current_item.question.image_url }}" 
-          loading="lazy"
-          onerror="this.parentElement.style.display='none'"
-          class="max-h-72 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs object-contain" 
-          alt="Ilustrasi Soal" 
-        />
-        <div class="absolute bottom-2 right-2 bg-black/70 backdrop-blur-md text-white text-[10px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity">
-          <i data-lucide="zoom-in" class="w-3 h-3"></i>
-          <span>Ketuk untuk perbesar</span>
-        </div>
+      <div class="mb-6">
+        <button
+          type="button"
+          @click="lightboxImg = '{{ current_item.question.image_url|escapejs }}'"
+          class="group inline-flex flex-col items-start max-w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 rounded-2xl"
+          aria-label="Perbesar gambar ilustrasi soal"
+        >
+          <img
+            src="{{ current_item.question.image_url }}"
+            loading="lazy"
+            onerror="this.closest('div').style.display='none'"
+            class="max-h-80 sm:max-h-96 w-auto max-w-full rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs object-contain"
+            alt="Ilustrasi Soal"
+          />
+          <span class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 group-hover:bg-orange-100 dark:group-hover:bg-orange-950 text-xs font-semibold shadow-2xs transition-colors">
+            <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+            <span>Ketuk gambar untuk perbesar</span>
+          </span>
+        </button>
       </div>
     {% endif %}
 
