@@ -305,7 +305,8 @@ def test_full_cbt_e2e_workflow_lifecycle():
     assert exam_session.violation_count == 1
     assert exam_session.status == 'active'
 
-    # Violation 2: Locked Overlay
+    # Violation 2: peringatan terakhir; Violation 3: Locked Overlay
+    student_client.post(f'/exam/session/{exam_session.id}/violation/', HTTP_HX_REQUEST='true')
     v2_resp = student_client.post(
         f'/exam/session/{exam_session.id}/violation/',
         HTTP_HX_REQUEST='true'
@@ -313,7 +314,7 @@ def test_full_cbt_e2e_workflow_lifecycle():
     assert v2_resp.status_code == 200
     assert 'Ujian Terkunci' in v2_resp.content.decode('utf-8')
     exam_session.refresh_from_db()
-    assert exam_session.violation_count == 2
+    assert exam_session.violation_count == 3
     assert exam_session.status == 'locked'
 
     # Kurikulum/admin membuka kunci setelah pembinaan (alasan wajib, pelanggaran tetap tercatat)
@@ -328,7 +329,7 @@ def test_full_cbt_e2e_workflow_lifecycle():
     assert unlock_resp.status_code == 200
     exam_session.refresh_from_db()
     assert exam_session.status == 'active'
-    assert exam_session.violation_count == 2
+    assert exam_session.violation_count == 3
 
     # Student Polls Status Check after unlock
     check_status_resp = student_client.get(

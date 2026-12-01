@@ -426,7 +426,7 @@ def test_pas_trial_collaboration_lock_and_unlock(client, school):
     soal = [eq.question for eq in ExamQuestion.objects.filter(exam=exam).select_related('question')]
     assert len(soal) == 4
     _answer(client, sesi, soal[0], soal[0].correct_answer)
-    for _ in range(2):
+    for _ in range(3):
         client.post(reverse('exam_engine:violation_handler', args=[sesi.id]), **HX)
     sesi.refresh_from_db()
     assert sesi.status == 'locked'
@@ -441,7 +441,7 @@ def test_pas_trial_collaboration_lock_and_unlock(client, school):
     client.force_login(s.kurikulum)
     client.post(reverse('reports:session_unlock', args=[sesi.id]), {'reason': 'Sudah dibina kurikulum'}, **HX)
     sesi.refresh_from_db()
-    assert (sesi.status, sesi.violation_count) == ('active', 2)
+    assert (sesi.status, sesi.violation_count) == ('active', 3)
     log = SessionActionLog.objects.get(session_id_snapshot=sesi.id)
     assert (log.action, log.reason, log.previous_status) == ('unlock', 'Sudah dibina kurikulum', 'locked')
 

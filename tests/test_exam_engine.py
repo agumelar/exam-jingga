@@ -357,7 +357,7 @@ def test_save_answer_view_with_oob_updates(client):
 
 @pytest.mark.django_db
 def test_violation_handler_and_status_check(client):
-    """Test anti-cheat violation count increments, 2+ violations lock on official exam (PAS), and proctor unlock polling."""
+    """Test anti-cheat violation count increments, 3+ violations lock on official exam (PAS), and proctor unlock polling."""
     subject = Subject.objects.create(name='Biologi')
     teacher = Teacher.objects.create(full_name='Guru Biologi')
     student_user = User.objects.create_user(username='siswa_bio', role=Role.SISWA)
@@ -385,14 +385,15 @@ def test_violation_handler_and_status_check(client):
     assert session.violation_count == 1
     assert session.status == 'active'
 
-    # 2. Second Violation (Lock Triggered)
+    # 2. Second Violation (last warning), third locks
+    client.post(reverse('exam_engine:violation_handler', kwargs={'session_id': session.id}))
     res_v2 = client.post(reverse('exam_engine:violation_handler', kwargs={'session_id': session.id}))
     assert res_v2.status_code == 200
     assert 'Ujian Terkunci!' in res_v2.content.decode('utf-8')
     assert 'lock-screen-overlay' in res_v2.content.decode('utf-8')
 
     session.refresh_from_db()
-    assert session.violation_count == 2
+    assert session.violation_count == 3
     assert session.status == 'locked'
 
     # 3. Status Polling while Locked

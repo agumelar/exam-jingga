@@ -360,11 +360,16 @@ class SaveAnswerView(View):
         return HttpResponse(card_html + oob_html)
 
 
+# Keputusan sekolah 1 Des 2026: ujian resmi terkunci pada pindah layar ke-3
+LOCK_AFTER_VIOLATIONS = 3
+
+
 @method_decorator(never_cache, name='dispatch')
 class ViolationHandlerView(View):
     """
-    Catat pelanggaran pindah layar. UH dan PTS hanya peringatan; PAS/PAT/SAJ terkunci pada pelanggaran ke-2
-    dan dibuka hanya oleh admin/kurikulum (SOP pembinaan siswa).
+    Catat pelanggaran pindah layar. UH dan PTS hanya peringatan; PAS/PAT/SAJ terkunci pada pelanggaran
+    ke-LOCK_AFTER_VIOLATIONS dan dibuka hanya oleh admin/kurikulum (SOP pembinaan siswa).
+    Pindah layar setelah waktu habis (misalnya halaman berpindah saat sesi ditutup) tidak dihitung.
     """
 
     def post(self, request, session_id, *args, **kwargs):
@@ -374,11 +379,13 @@ class ViolationHandlerView(View):
                 return _hx_redirect(DASHBOARD_URL)
             if session.status == 'locked':
                 return render(request, 'exam_engine/partials/lock_overlay.html', {'session': session})
+            if finalize_if_time_up(session):
+                return _hx_redirect(DASHBOARD_URL)
 
             ExamSession.objects.filter(pk=session.pk).update(violation_count=F('violation_count') + 1)
             session.refresh_from_db(fields=['violation_count'])
             is_official = (session.schedule.exam.exam_type or 'UH').upper() in COLLABORATIVE_TYPES
-            if is_official and session.violation_count >= 2:
+            if is_official and session.violation_count >= LOCK_AFTER_VIOLATIONS:
                 session.status = 'locked'
                 session.save(update_fields=['status'])
                 return render(request, 'exam_engine/partials/lock_overlay.html', {'session': session})
@@ -386,6 +393,7 @@ class ViolationHandlerView(View):
         return render(request, 'exam_engine/partials/violation_toast.html', {
             'count': session.violation_count,
             'is_official': is_official,
+            'chances_left': max(0, LOCK_AFTER_VIOLATIONS - session.violation_count),
         })
 
 

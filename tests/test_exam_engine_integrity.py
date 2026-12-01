@@ -250,12 +250,12 @@ def test_violation_count_and_heartbeat(client):
     w = World('viol', exam_type='PAS')
     _, session = w.start(client, w.student('5007'))
 
-    client.post(reverse('exam_engine:violation_handler', args=[session.id]))
-    client.post(reverse('exam_engine:violation_handler', args=[session.id]))
+    for _ in range(3):
+        client.post(reverse('exam_engine:violation_handler', args=[session.id]))
     client.post(reverse('exam_engine:heartbeat', args=[session.id]), {'visible': '1'})
 
     session.refresh_from_db()
-    assert session.violation_count == 2
+    assert session.violation_count == 3
     assert session.status == 'locked'
     assert session.last_seen_at is not None
 

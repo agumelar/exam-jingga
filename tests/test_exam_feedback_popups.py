@@ -32,6 +32,7 @@ def test_violation_warning_is_a_centered_dialog_that_needs_acknowledgement(clien
 def test_official_exam_warning_says_next_violation_locks(client):
     w = World('warnpas', exam_type='PAS')
     _, session = w.start(client, w.student('6602'))
+    _violation(client, session)
     html = _violation(client, session)
     assert 'Satu kali lagi berpindah layar, ujianmu terkunci' in html
 
