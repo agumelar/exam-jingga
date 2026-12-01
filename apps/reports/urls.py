@@ -7,6 +7,7 @@ urlpatterns = [
     # Live Monitoring
     path('monitoring/', views.SessionMonitoringView.as_view(), name='session_monitoring'),
     path('monitoring/table/', views.SessionMonitoringTableView.as_view(), name='session_monitoring_table'),
+    path('monitoring/overview/', views.SessionMonitoringOverviewView.as_view(), name='session_monitoring_overview'),
     path('monitoring/unlock/<uuid:session_id>/', views.session_unlock_action, name='session_unlock'),
     path('monitoring/reset/<uuid:session_id>/', views.session_reset_action, name='session_reset'),
     path('monitoring/force-submit/<uuid:session_id>/', views.session_force_submit_action, name='session_force_submit'),

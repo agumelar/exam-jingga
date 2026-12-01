@@ -1,3 +1,4 @@
+import hashlib
 import json
 import uuid
 from django.contrib import messages
@@ -6,7 +7,7 @@ from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.db.models import Q, Avg, Max, Min, Count
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpResponse, JsonResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseNotModified, JsonResponse, HttpResponseForbidden
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views import View
@@ -41,6 +42,7 @@ from apps.accounts.policy import (
 from apps.reports.session_actions import SessionActionError, perform_session_action
 from apps.exam_engine.eligibility import expected_students_for_exam
 from apps.reports.utils import LogisticsCapacityError, place_unassigned_students
+from apps.reports.monitoring_overview import invalidate_overview, today_overview
 from apps.core.uploads import validated_image_extension
 
 
@@ -306,7 +308,32 @@ class SessionMonitoringTableView(SessionMonitoringView):
             'can_manage_sessions': can_manage_sessions(request.user),
             **data
         }
-        return render(request, 'reports/partials/monitoring_table.html', context)
+        # Sidik isi tabel: bila sama dengan yang sudah dimiliki browser, jawab 304 tanpa merender ratusan kartu
+        etag = '"%s"' % _monitoring_fingerprint(request, selected_schedule_id, data)
+        if request.headers.get('If-None-Match') == etag:
+            response = HttpResponseNotModified()
+        else:
+            response = render(request, 'reports/partials/monitoring_table.html', context)
+        response['ETag'] = etag
+        response['Cache-Control'] = 'private, no-cache'
+        return response
+
+
+def _monitoring_fingerprint(request, schedule_id, data):
+    rows = [(str(p['student'].id), p['status'], p['is_offline'], p['room_name'],
+             p['session'].violation_count if p['session'] else None,
+             p['session'].score if p['session'] else None) for p in data['participants']]
+    raw = json.dumps([str(request.user.pk), str(schedule_id), request.GET.urlencode(), data['total_count'], rows])
+    return hashlib.sha1(raw.encode()).hexdigest()
+
+
+class SessionMonitoringOverviewView(View):
+    """Ringkasan semua paket hari ini dan daftar siswa yang perlu tindakan (dicache bersama, lihat monitoring_overview)."""
+    def get(self, request, *args, **kwargs):
+        if not is_school_admin(request.user):
+            return HttpResponseForbidden("Hanya admin dan kurikulum.")
+        context = {**today_overview(), 'can_manage_sessions': can_manage_sessions(request.user)}
+        return render(request, 'reports/partials/monitoring_overview.html', context)
 
 
 ACTION_DONE_MESSAGES = {
@@ -328,6 +355,7 @@ def _session_action(request, session_id, action):
         response['HX-Trigger'] = json.dumps({'showToast': {'message': exc.message, 'level': 'error'}})
         return response
 
+    invalidate_overview()
     message = ACTION_DONE_MESSAGES[action].format(name=session.student.full_name)
     if request.headers.get('HX-Request'):
         response = HttpResponse('')

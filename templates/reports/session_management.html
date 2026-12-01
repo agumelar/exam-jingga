@@ -37,6 +37,15 @@
 
 {% block content %}
 <div class="space-y-6">
+  {% if nav.is_school_admin %}
+    <!-- Ringkasan semua paket hari ini + daftar perlu tindakan: kecil, dicache bersama, tiap 10 detik saat tab terlihat -->
+    <div
+      id="monitoring-overview"
+      hx-get="{% url 'reports:session_monitoring_overview' %}"
+      hx-trigger="load, every 10s [document.visibilityState === 'visible'], refreshMonitoring from:body"
+      aria-live="polite"
+    ></div>
+  {% endif %}
 
   <!-- Active Schedule Highlight Banner (if selected) -->
   {% if selected_schedule %}
@@ -146,12 +155,12 @@
     </div>
   </form>
 
-  <!-- Polling tiap 5 detik hanya saat tab terlihat, plus segera setelah aksi sesi -->
+  <!-- Detail satu paket: tiap 30 detik saat tab terlihat, plus segera setelah aksi sesi; server menjawab 304 bila tidak berubah -->
   <div
     id="monitoring-table-container"
     hx-get="{% url 'reports:session_monitoring_table' %}"
     hx-include="#filter-form"
-    hx-trigger="every 5s [document.visibilityState === 'visible'], refreshMonitoring from:body"
+    hx-trigger="every 30s [document.visibilityState === 'visible'], refreshMonitoring from:body"
   >
     {% include 'reports/partials/monitoring_table.html' %}
   </div>

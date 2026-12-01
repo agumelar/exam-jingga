@@ -1,0 +1,78 @@
+{% comment %}
+Ringkasan Live Monitoring: semua paket hari ini + siswa yang perlu tindakan lintas paket.
+Data dicache bersama beberapa detik (apps/reports/monitoring_overview.py); dipoll tiap 10 detik saat tab terlihat.
+{% endcomment %}
+<div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+  <section aria-labelledby="ringkasan-title" class="xl:col-span-3 bg-white dark:bg-stone-900 p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800">
+    <div class="flex items-baseline justify-between gap-3 mb-4">
+      <h3 id="ringkasan-title" class="text-base font-bold text-stone-900 dark:text-white">Paket ujian hari ini</h3>
+      <p class="text-xs text-stone-500 dark:text-stone-400">Diperbarui {{ generated_at|time:"H.i.s" }}</p>
+    </div>
+    <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-300 mb-3" aria-hidden="true">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Selesai</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span>Mengerjakan</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-red-600"></span>Terkunci</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-stone-200 dark:bg-stone-700"></span>Belum mulai</span>
+    </div>
+    {% if packages %}
+      <ul class="divide-y divide-stone-100 dark:divide-stone-800">
+        {% for p in packages %}
+          <li class="py-2.5">
+            <a href="{% url 'reports:session_monitoring' %}?schedule_id={{ p.schedule_id }}"
+               class="grid grid-cols-1 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl px-1 -mx-1 hover:bg-stone-50 dark:hover:bg-stone-800/60 focus-visible:outline-2 focus-visible:outline-orange-600">
+              <span class="min-w-0 text-sm text-stone-900 dark:text-stone-100 truncate">
+                <span class="font-semibold tabular-nums">{{ p.start|time:"H.i" }}</span>
+                {{ p.subject }} {{ p.level|default:'' }}{% if p.teacher %} · {{ p.teacher }}{% endif %}
+                {% if p.is_running %}<span class="ml-1 text-xs font-semibold text-blue-700 dark:text-blue-400">Berjalan</span>{% endif %}
+              </span>
+              <span class="flex h-3 rounded bg-stone-200 dark:bg-stone-700 overflow-hidden gap-px" role="img"
+                    aria-label="{{ p.subject }} kelas {{ p.level }}: {{ p.finished }} selesai, {{ p.active }} mengerjakan, {{ p.locked }} terkunci, {{ p.not_started }} belum mulai dari {{ p.expected }} siswa">
+                <span class="bg-emerald-600" style="width: {% widthratio p.finished p.expected 100 %}%"></span>
+                <span class="bg-blue-600" style="width: {% widthratio p.active p.expected 100 %}%"></span>
+                <span class="bg-red-600" style="width: {% widthratio p.locked p.expected 100 %}%"></span>
+              </span>
+              <span class="text-xs text-stone-600 dark:text-stone-300 tabular-nums whitespace-nowrap">
+                {{ p.finished }} selesai · {{ p.active }} kerja · <span class="{% if p.locked %}font-semibold text-red-700 dark:text-red-400{% endif %}">{{ p.locked }} terkunci</span> · {{ p.not_started }} belum / {{ p.expected }}
+              </span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm text-stone-500 dark:text-stone-400">Tidak ada paket terverifikasi yang dijadwalkan hari ini.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="tindakan-title" class="xl:col-span-2 bg-white dark:bg-stone-900 p-5 rounded-3xl border {% if attention %}border-red-300 dark:border-red-900{% else %}border-stone-200/80 dark:border-stone-800{% endif %}">
+    <h3 id="tindakan-title" class="text-base font-bold text-stone-900 dark:text-white mb-1">Perlu tindakan ({{ attention|length }})</h3>
+    <p class="text-xs text-stone-500 dark:text-stone-400 mb-3">Siswa terkunci dan siswa yang HP-nya tidak tersambung lebih dari 45 detik, dari semua paket.</p>
+    {% if attention %}
+      <ul class="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+        {% for a in attention %}
+          <li class="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 dark:border-stone-800 px-3 py-2.5">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-stone-900 dark:text-white truncate">{{ a.name }}</p>
+              <p class="text-xs text-stone-600 dark:text-stone-300 truncate">{{ a.class_name }} · {{ a.room }} · {{ a.subject }} {{ a.level|default:'' }}</p>
+              {% if a.reason == 'locked' %}
+                <p class="text-xs font-semibold text-red-700 dark:text-red-400">Terkunci setelah {{ a.violations }}x pindah layar</p>
+              {% else %}
+                <p class="text-xs font-semibold text-amber-700 dark:text-amber-400">Tidak tersambung{% if a.last_seen %} sejak {{ a.last_seen|time:"H.i" }}{% endif %}</p>
+              {% endif %}
+            </div>
+            {% if a.reason == 'locked' and can_manage_sessions %}
+              <button type="button"
+                      hx-post="{% url 'reports:session_unlock' a.session_id %}"
+                      hx-swap="none"
+                      aria-label="Buka kunci {{ a.name }}"
+                      class="shrink-0 min-h-11 px-4 bg-orange-700 hover:bg-orange-800 text-white rounded-2xl font-semibold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+                Buka Kunci
+              </button>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm text-stone-600 dark:text-stone-300">Tidak ada siswa yang terkunci atau terputus.</p>
+    {% endif %}
+  </section>
+</div>
