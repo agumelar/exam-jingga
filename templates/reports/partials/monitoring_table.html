@@ -57,141 +57,75 @@ Diperbarui lewat polling HTMX tiap 30 detik (304 bila tidak berubah) atau saat f
   </div>
 </div>
 
-<!-- Participant Cards Grid -->
+<!-- Daftar siswa ringkas, 50 per halaman; yang perlu tindakan di atas -->
+<input type="hidden" name="page" value="{{ page }}" form="filter-form" />
 {% if participants %}
-  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-    {% for item in participants %}
-      <div class="bg-white dark:bg-stone-900 p-5 sm:p-6 rounded-3xl border-2 transition-all shadow-xs flex flex-col justify-between {% if item.status == 'locked' %}border-red-500/80 bg-red-50/10 dark:border-red-500/80 shadow-md shadow-red-500/10{% else %}border-stone-200/70 dark:border-stone-800 hover:border-orange-500/50{% endif %}">
-        
-        <div>
-          <!-- Top Card Meta -->
-          <div class="flex justify-between items-center mb-4 border-b border-stone-100 dark:border-stone-800/80 pb-3.5">
-            <span class="px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 {{ item.status_badge }}">
-              {% if item.status == 'active' %}
-                <i data-lucide="pencil" class="w-3.5 h-3.5" aria-hidden="true"></i>
-              {% elif item.status == 'locked' %}
-                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
-              {% elif item.status == 'finished' %}
-                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-              {% else %}
-                <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-              {% endif %}
-              {{ item.status_label }}
-            </span>
-            {% if item.is_offline %}
-              <span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300 dark:border-amber-800" title="Browser siswa tidak mengirim detak lebih dari 45 detik">
-                Koneksi terputus
-              </span>
-            {% endif %}
-            <span class="text-xs font-mono font-medium text-stone-400 bg-stone-100 dark:bg-stone-800 px-2.5 py-1 rounded-lg">
-              #{{ forloop.counter }}
-            </span>
-          </div>
-
-          <!-- Student Name & Info -->
-          <div class="space-y-3 mb-5">
-            <div>
-              <p class="text-xs font-medium text-stone-400 mb-0.5">Nama Peserta</p>
-              <h4 class="text-base font-bold text-stone-900 dark:text-white truncate">
-                {{ item.student.full_name }}
-              </h4>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="bg-stone-50 dark:bg-stone-950 p-3 rounded-2xl border border-stone-100 dark:border-stone-800">
-                <p class="text-xs font-medium text-stone-400">NIS / Akun</p>
-                <p class="text-xs font-mono font-semibold text-orange-600 dark:text-orange-400 mt-0.5 truncate">{{ item.student.nis }}</p>
-              </div>
-              <div class="bg-stone-50 dark:bg-stone-950 p-3 rounded-2xl border border-stone-100 dark:border-stone-800">
-                <p class="text-xs font-medium text-stone-400">Kelas & Ruang</p>
-                <p class="text-xs font-medium text-stone-800 dark:text-stone-200 mt-0.5 truncate">
-                  {{ item.student.class_room.name }} • {{ item.room_name }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Actions / Session Info -->
-        <div class="pt-3.5 border-t border-stone-100 dark:border-stone-800/80">
-          {% if item.session %}
-            {% if item.session.status == 'locked' or item.session.status == 'active' %}
-              <div class="space-y-2">
-                {% if item.session.status == 'locked' %}
-                  <div class="flex items-center gap-1.5 text-red-800 dark:text-red-200 text-xs font-semibold bg-red-50 dark:bg-red-950/40 p-2.5 rounded-xl">
-                    <i data-lucide="shield-alert" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                    <span>Terkunci setelah {{ item.session.violation_count }}x pindah layar. Arahkan siswa ke kurikulum.</span>
-                  </div>
-                {% else %}
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="text-stone-600 dark:text-stone-400 font-medium">Pelanggaran</span>
-                    <span class="font-semibold text-stone-800 dark:text-stone-200">{{ item.session.violation_count }}x</span>
-                  </div>
-                {% endif %}
-                {% if can_manage_sessions %}
-                  {% if item.session.status == 'locked' %}
-                    <button
-                      type="button"
-                      hx-post="{% url 'reports:session_unlock' item.session.id %}"
-                      hx-swap="none"
-                      class="w-full min-h-11 px-4 bg-orange-700 hover:bg-orange-800 text-white rounded-2xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                    >
-                      <i data-lucide="unlock" class="w-4 h-4" aria-hidden="true"></i>
-                      <span>Buka Kunci</span>
-                    </button>
-                  {% endif %}
-                  <div class="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      hx-post="{% url 'reports:session_force_submit' item.session.id %}"
-                      hx-confirm="Hentikan ujian {{ item.student.full_name }} sekarang? Jawaban yang sudah ada langsung dinilai."
-                      hx-swap="none"
-                      class="min-h-11 px-3 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-800 hover:bg-red-100 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                    >
-                      <i data-lucide="octagon-alert" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                      <span>Paksa Selesai</span>
-                    </button>
-                    <button
-                      type="button"
-                      hx-post="{% url 'reports:session_reset' item.session.id %}"
-                      hx-confirm="Reset sesi {{ item.student.full_name }}? Jawabannya dihapus (salinannya tersimpan di log) dan siswa mulai ulang dengan token."
-                      hx-swap="none"
-                      class="min-h-11 px-3 bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-300 dark:border-stone-600 hover:bg-stone-200 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                    >
-                      <i data-lucide="rotate-ccw" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                      <span>Reset Sesi</span>
-                    </button>
-                  </div>
-                {% endif %}
-              </div>
-
-            {% elif item.session.status == 'finished' %}
-              <div class="flex items-center justify-between bg-emerald-50 dark:bg-emerald-950/20 p-3 rounded-2xl border border-emerald-100 dark:border-emerald-900/30">
-                <div class="flex items-center gap-2">
-                  <i data-lucide="award" class="w-4 h-4 text-emerald-600"></i>
-                  <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Nilai Akhir</span>
-                </div>
-                <span class="text-xl font-bold text-emerald-600 leading-none">{{ item.session.score|floatformat:1 }}</span>
-              </div>
-            {% endif %}
-
-          {% else %}
-            <p class="text-xs font-normal text-stone-400 italic text-center py-2">
-              Siswa belum login / memulai ujian
+  <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 overflow-hidden">
+    <p class="px-4 sm:px-5 py-3 text-xs text-stone-600 dark:text-stone-300 border-b border-stone-100 dark:border-stone-800">
+      Menampilkan {{ row_offset|add:1 }}–{{ row_end }} dari {{ filtered_count }} siswa. Urutan: terkunci, koneksi terputus, mengerjakan, belum mulai, selesai.
+    </p>
+    <ul class="divide-y divide-stone-100 dark:divide-stone-800">
+      {% for item in participants %}
+        <li class="px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center gap-2 xl:gap-4 {% if item.status == 'locked' %}bg-red-50/60 dark:bg-red-950/20{% elif item.is_offline %}bg-amber-50/60 dark:bg-amber-950/20{% endif %}">
+          <div class="min-w-0 xl:flex-1 xl:min-w-[14rem]">
+            <p class="text-sm font-semibold text-stone-900 dark:text-white truncate">
+              <span class="text-xs font-normal text-stone-500 dark:text-stone-400 tabular-nums">{{ row_offset|add:forloop.counter }}.</span>
+              {{ item.student.full_name }}
+              <span class="text-xs font-mono font-normal text-stone-500 dark:text-stone-400">{{ item.student.nis }}</span>
             </p>
+            <p class="text-xs text-stone-600 dark:text-stone-300 truncate">{{ item.student.class_room.name }} · {{ item.room_name }}</p>
+          </div>
+          <div class="xl:w-56 xl:shrink-0 text-xs">
+            {% if item.status == 'locked' %}
+              <span class="font-semibold text-red-700 dark:text-red-400">Terkunci</span>
+              <span class="text-stone-600 dark:text-stone-300">· {{ item.session.violation_count }}x pindah layar</span>
+            {% elif item.is_offline %}
+              <span class="font-semibold text-amber-700 dark:text-amber-400">Koneksi terputus</span>
+              <span class="text-stone-600 dark:text-stone-300">· pelanggaran {{ item.session.violation_count }}x</span>
+            {% elif item.status == 'active' %}
+              <span class="font-semibold text-blue-700 dark:text-blue-400">Mengerjakan</span>
+              <span class="text-stone-600 dark:text-stone-300">· pelanggaran {{ item.session.violation_count }}x</span>
+            {% elif item.status == 'finished' %}
+              <span class="font-semibold text-emerald-700 dark:text-emerald-400">Selesai</span>
+              <span class="text-stone-600 dark:text-stone-300">· nilai {{ item.session.score|floatformat:1 }}</span>
+            {% else %}
+              <span class="font-semibold text-stone-600 dark:text-stone-300">Belum mulai</span>
+            {% endif %}
+          </div>
+          {% if can_manage_sessions and item.session and item.session.status in 'active locked' %}
+            <div class="flex flex-wrap gap-2 xl:justify-end xl:shrink-0">
+              {% if item.session.status == 'locked' %}
+                <button type="button" hx-post="{% url 'reports:session_unlock' item.session.id %}" hx-swap="none"
+                        aria-label="Buka kunci {{ item.student.full_name }}"
+                        class="min-h-11 px-4 bg-orange-700 hover:bg-orange-800 text-white rounded-2xl font-semibold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Buka Kunci</button>
+              {% endif %}
+              <button type="button" hx-post="{% url 'reports:session_force_submit' item.session.id %}" hx-swap="none"
+                      hx-confirm="Hentikan ujian {{ item.student.full_name }} sekarang? Jawaban yang sudah ada langsung dinilai."
+                      aria-label="Paksa selesai {{ item.student.full_name }}"
+                      class="min-h-11 px-3 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-800 hover:bg-red-100 rounded-xl font-semibold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Paksa Selesai</button>
+              <button type="button" hx-post="{% url 'reports:session_reset' item.session.id %}" hx-swap="none"
+                      hx-confirm="Reset sesi {{ item.student.full_name }}? Jawabannya dihapus (salinannya tersimpan di log) dan siswa mulai ulang dengan token."
+                      aria-label="Reset sesi {{ item.student.full_name }}"
+                      class="min-h-11 px-3 bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-300 dark:border-stone-600 hover:bg-stone-200 rounded-xl font-semibold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Reset Sesi</button>
+            </div>
           {% endif %}
-        </div>
-
-      </div>
-    {% endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if num_pages > 1 %}
+      <nav aria-label="Halaman daftar siswa" class="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 border-t border-stone-100 dark:border-stone-800">
+        <button type="button" {% if prev_page %}hx-get="{% url 'reports:session_monitoring_table' %}" hx-include="#filter-form" hx-vals='{"page": {{ prev_page }}}' hx-target="#monitoring-table-container"{% else %}disabled{% endif %}
+                class="min-h-11 px-4 rounded-2xl text-xs font-semibold border border-stone-300 dark:border-stone-600 text-stone-800 dark:text-stone-200 enabled:hover:bg-stone-100 dark:enabled:hover:bg-stone-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-orange-600">Sebelumnya</button>
+        <span class="text-xs text-stone-600 dark:text-stone-300">Halaman {{ page }} dari {{ num_pages }}</span>
+        <button type="button" {% if next_page %}hx-get="{% url 'reports:session_monitoring_table' %}" hx-include="#filter-form" hx-vals='{"page": {{ next_page }}}' hx-target="#monitoring-table-container"{% else %}disabled{% endif %}
+                class="min-h-11 px-4 rounded-2xl text-xs font-semibold border border-stone-300 dark:border-stone-600 text-stone-800 dark:text-stone-200 enabled:hover:bg-stone-100 dark:enabled:hover:bg-stone-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-orange-600">Berikutnya</button>
+      </nav>
+    {% endif %}
   </div>
 {% else %}
-  <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 p-12 text-center">
-    <div class="w-16 h-16 bg-stone-100 dark:bg-stone-800 text-stone-400 rounded-full flex items-center justify-center mx-auto mb-4">
-      <i data-lucide="users" class="w-8 h-8"></i>
-    </div>
-    <h4 class="text-base font-bold text-stone-800 dark:text-stone-200 mb-1">Tidak Ada Siswa Ditemukan</h4>
-    <p class="text-xs text-stone-400">Coba sesuaikan filter jadwal, kelas, ruangan, atau kata kunci pencarian Anda.</p>
+  <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 p-10 text-center">
+    <h4 class="text-base font-bold text-stone-800 dark:text-stone-200 mb-1">Tidak ada siswa ditemukan</h4>
+    <p class="text-xs text-stone-600 dark:text-stone-300">Coba ubah paket, kelas, ruangan, status, atau kata kunci pencarian.</p>
   </div>
 {% endif %}
 

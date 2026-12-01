@@ -1,4 +1,5 @@
 import hashlib
+from datetime import date
 import json
 import uuid
 from django.contrib import messages
@@ -76,6 +77,70 @@ def _allowed_class_ids(user, exam):
 # 1. LIVE MONITORING & SESSION MANAGEMENT
 # ==============================================================================
 
+MONITORING_PAGE_SIZE = 50
+
+
+def _parse_day(value):
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+def _schedules_of_day(visible, day):
+    """Jadwal pada satu tanggal, satu per paket, urut jam mulai."""
+    seen, result = set(), []
+    for s in visible.filter(start_time__date=day).order_by('start_time', 'exam__subject__name', 'exam__level',
+                                                            'teacher__full_name'):
+        if s.exam_id not in seen:
+            seen.add(s.exam_id)
+            result.append(s)
+    return result
+
+
+def _default_schedule(schedules):
+    """Yang sedang berlangsung, lalu yang akan datang terdekat, lalu yang terakhir selesai."""
+    now = timezone.now()
+    running = [s for s in schedules if s.start_time <= now <= s.end_time]
+    upcoming = [s for s in schedules if s.start_time > now]
+    return (running or upcoming or schedules[::-1])[0]
+
+
+def _group_schedules(schedules):
+    now = timezone.now()
+    groups = [('Sedang berlangsung', []), ('Akan datang', []), ('Sudah selesai', [])]
+    for s in schedules:
+        idx = 0 if s.start_time <= now <= s.end_time else (1 if s.start_time > now else 2)
+        groups[idx][1].append(s)
+    return [(label, items) for label, items in groups if items]
+
+
+def _requested_page(request):
+    # Mengubah filter selalu kembali ke halaman 1
+    if request.headers.get('HX-Trigger') == 'filter-form':
+        return 1
+    try:
+        return max(1, int(request.GET.get('page', 1)))
+    except ValueError:
+        return 1
+
+
+def _paginate(items, page):
+    num_pages = max(1, -(-len(items) // MONITORING_PAGE_SIZE))
+    page = min(max(1, page), num_pages)
+    start = (page - 1) * MONITORING_PAGE_SIZE
+    return {
+        'participants': items[start:start + MONITORING_PAGE_SIZE],
+        'page': page,
+        'num_pages': num_pages,
+        'filtered_count': len(items),
+        'row_offset': start,
+        'row_end': min(start + MONITORING_PAGE_SIZE, len(items)),
+        'prev_page': page - 1 if page > 1 else None,
+        'next_page': page + 1 if page < num_pages else None,
+    }
+
+
 class SessionMonitoringView(View):
     """
     Pusat Kendali Monitoring Ujian Real-Time.
@@ -86,20 +151,29 @@ class SessionMonitoringView(View):
             return redirect('accounts:login')
 
         user_role = get_user_role(request.user)
-        schedules = schedules_visible_to(request.user).select_related(
+        visible = schedules_visible_to(request.user).select_related(
             'exam', 'class_room', 'teacher', 'exam__subject'
-        ).order_by('-start_time')
+        )
 
         selected_schedule_id = kwargs.get('schedule_id') or request.GET.get('schedule_id', '') or request.GET.get('schedule', '')
         selected_schedule = None
         if selected_schedule_id:
             selected_schedule_id = str(selected_schedule_id).strip()
             try:
-                selected_schedule = schedules.filter(id=selected_schedule_id).first()
+                selected_schedule = visible.filter(id=selected_schedule_id).first()
             except Exception:
                 selected_schedule = None
-        if not selected_schedule and schedules.exists():
-            selected_schedule = schedules.first()
+
+        # Pilihan jadwal hanya untuk satu hari (default hari ini), satu baris per paket
+        day = _parse_day(request.GET.get('date'))
+        if day is None:
+            day = timezone.localtime(selected_schedule.start_time).date() if selected_schedule else timezone.localdate()
+        schedules = _schedules_of_day(visible, day)
+        if selected_schedule and selected_schedule.exam_id not in {s.exam_id for s in schedules}:
+            selected_schedule = None
+        if not selected_schedule and schedules:
+            selected_schedule = _default_schedule(schedules)
+        if selected_schedule:
             selected_schedule_id = str(selected_schedule.id)
 
         # Filters
@@ -115,7 +189,8 @@ class SessionMonitoringView(View):
             room_name=room_name,
             status_filter=status_filter,
             search_query=search_query,
-            user=request.user
+            user=request.user,
+            page=_requested_page(request),
         )
 
         all_classes = ClassRoom.objects.all().order_by('name')
@@ -128,6 +203,8 @@ class SessionMonitoringView(View):
             'page_title': 'Session Monitoring',
             'page_subtitle': 'Real-time CBT Exam Control Center',
             'schedules': schedules,
+            'schedule_groups': _group_schedules(schedules),
+            'selected_day': day,
             'selected_schedule': selected_schedule,
             'selected_schedule_id': selected_schedule_id,
             'classes': all_classes,
@@ -147,21 +224,24 @@ class SessionMonitoringView(View):
 
         return render(request, 'reports/session_management.html', context)
 
-    def _get_monitoring_data(self, selected_schedule, class_id, room_name, status_filter, search_query, user):
+    def _get_monitoring_data(self, selected_schedule, class_id, room_name, status_filter, search_query, user, page=1):
         if not selected_schedule:
             return {
-                'participants': [],
                 'total_count': 0,
                 'active_count': 0,
                 'locked_count': 0,
                 'finished_count': 0,
                 'not_started_count': 0,
+                'class_options': [],
+                **_paginate([], 1),
             }
 
         exam = selected_schedule.exam
         related_sch_ids = list(exam.schedules.values_list('id', flat=True)) if exam else [selected_schedule.id]
 
         students_qs = expected_students_for_exam(exam, _allowed_class_ids(user, exam))
+        class_options = sorted({(s.class_room_id, s.class_room.name) for s in students_qs if s.class_room_id},
+                               key=lambda c: c[1])
 
         if class_id:
             students_qs = students_qs.filter(class_room_id=class_id)
@@ -256,8 +336,13 @@ class SessionMonitoringView(View):
             if status_filter == 'all' or status_filter == status:
                 participants.append(item)
 
+        # Yang perlu tindakan paling atas: terkunci, koneksi terputus, mengerjakan, belum mulai, selesai
+        order = {'locked': 0, 'active': 2, 'not_started': 3, 'finished': 4}
+        participants.sort(key=lambda p: (1 if p['is_offline'] else order.get(p['status'], 5), p['student'].full_name))
+
         return {
-            'participants': participants,
+            'class_options': class_options,
+            **_paginate(participants, page),
             'total_count': len(students),
             'active_count': active_cnt,
             'locked_count': locked_cnt,
@@ -294,7 +379,8 @@ class SessionMonitoringTableView(SessionMonitoringView):
             room_name=room_name,
             status_filter=status_filter,
             search_query=search_query,
-            user=request.user
+            user=request.user,
+            page=_requested_page(request),
         )
 
         context = {
@@ -325,7 +411,9 @@ def _monitoring_fingerprint(request, schedule_id, data):
     rows = [(str(p['student'].id), p['status'], p['is_offline'], p['room_name'],
              p['session'].violation_count if p['session'] else None,
              p['session'].score if p['session'] else None) for p in data['participants']]
-    raw = json.dumps([str(request.user.pk), str(schedule_id), request.GET.urlencode(), data['total_count'], rows])
+    raw = json.dumps([str(request.user.pk), str(schedule_id), request.GET.urlencode(), data['total_count'],
+                      data['page'], data['num_pages'], data['locked_count'], data['active_count'],
+                      data['finished_count'], data['not_started_count'], rows])
     return hashlib.sha1(raw.encode()).hexdigest()
 
 

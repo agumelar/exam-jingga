@@ -66,6 +66,7 @@
           <p class="text-xs font-normal text-stone-500 mt-1">
             Mapel: <span class="font-semibold text-stone-800 dark:text-stone-200">{{ selected_schedule.exam.subject.name|default:'-' }}</span>
             &bull; Tingkat: <span class="font-semibold text-stone-800 dark:text-stone-200">Kelas {{ selected_schedule.exam.level|default:'Semua' }}</span>
+            &bull; Jam: <span class="font-semibold text-stone-800 dark:text-stone-200">{{ selected_schedule.start_time|time:"H.i" }}–{{ selected_schedule.end_time|time:"H.i" }}</span>
             &bull; Durasi: <span class="font-semibold text-stone-800 dark:text-stone-200">{{ selected_schedule.exam.duration }} Menit</span>
           </p>
         </div>
@@ -84,74 +85,77 @@
     </div>
   {% endif %}
 
-  <!-- Filter Toolbar Form -->
+  <!-- Pilih tanggal dan paket: pindah paket memuat ulang halaman agar judul dan filter ikut berganti -->
+  <form method="get" action="{% url 'reports:session_monitoring' %}"
+        class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm grid grid-cols-1 sm:grid-cols-[11rem_minmax(0,1fr)] gap-3">
+    <div>
+      <label for="monitor-date" class="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1.5 ml-1">Tanggal</label>
+      <input type="date" id="monitor-date" name="date" value="{{ selected_day|date:'Y-m-d' }}" onchange="this.form.schedule_id.value=''; this.form.submit()"
+             class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600" />
+    </div>
+    <div class="min-w-0">
+      <label for="monitor-schedule" class="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1.5 ml-1">Paket ujian</label>
+      <select id="monitor-schedule" name="schedule_id" onchange="this.form.submit()"
+              class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600">
+        {% for label, items in schedule_groups %}
+          <optgroup label="{{ label }}">
+            {% for sch in items %}
+              <option value="{{ sch.id }}" {% if sch.id|stringformat:"s" == selected_schedule_id %}selected{% endif %}>
+                {{ sch.start_time|time:"H.i" }}–{{ sch.end_time|time:"H.i" }} · {{ sch.exam.subject.name|default:sch.exam.title }} · Kelas {{ sch.exam.level|default:'-' }}{% if sch.teacher %} · {{ sch.teacher.full_name }}{% endif %}{% if sch.class_room %} · {{ sch.class_room.name }}{% endif %}
+              </option>
+            {% endfor %}
+          </optgroup>
+        {% empty %}
+          <option value="">Tidak ada jadwal pada tanggal ini</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+
+  <!-- Filter siswa dalam paket terpilih (tanpa memuat ulang halaman) -->
   <form
     id="filter-form"
     hx-get="{% url 'reports:session_monitoring_table' %}"
     hx-target="#monitoring-table-container"
     hx-trigger="change, submit, keyup from:#search-input delay:300ms"
-    class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+    class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
   >
-    <!-- Schedule Selector -->
-    <div class="lg:col-span-2">
-      <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5 ml-1">Pilih Jadwal Ujian</label>
-      <select
-        name="schedule_id"
-        class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
-      >
-        {% for sch in schedules %}
-          <option value="{{ sch.id }}" {% if sch.id|stringformat:"s" == selected_schedule_id %}selected{% endif %}>
-            [{{ sch.exam.exam_type }}] {{ sch.exam.title }} ({{ sch.class_room.name|default:'Semua Kelas' }})
-          </option>
-        {% empty %}
-          <option value="">Tidak ada jadwal aktif</option>
+    <input type="hidden" name="schedule_id" value="{{ selected_schedule_id }}" />
+    <div>
+      <label for="filter-class" class="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1.5 ml-1">Kelas</label>
+      <select id="filter-class" name="class_id"
+              class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600">
+        <option value="">Semua kelas</option>
+        {% for cid, cname in class_options %}
+          <option value="{{ cid }}" {% if filter_class_id == cid|stringformat:"s" %}selected{% endif %}>{{ cname }}</option>
         {% endfor %}
       </select>
     </div>
-
-    <!-- Room Filter -->
     <div>
-      <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5 ml-1">Filter Ruangan</label>
-      <select
-        name="room_name"
-        class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
-      >
-        <option value="all">Semua Ruangan</option>
+      <label for="filter-room" class="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1.5 ml-1">Ruangan</label>
+      <select id="filter-room" name="room_name"
+              class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600">
+        <option value="all">Semua ruangan</option>
         {% for r in rooms %}
           <option value="{{ r }}" {% if filter_room_name == r %}selected{% endif %}>{{ r }}</option>
         {% endfor %}
       </select>
     </div>
-
-    <!-- Status Filter -->
     <div>
-      <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5 ml-1">Status Sesi</label>
-      <select
-        name="status"
-        class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
-      >
-        <option value="all" {% if filter_status == 'all' %}selected{% endif %}>Semua Status</option>
-        <option value="active" {% if filter_status == 'active' %}selected{% endif %}>Mengerjakan</option>
+      <label for="filter-status" class="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1.5 ml-1">Status</label>
+      <select id="filter-status" name="status"
+              class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600">
+        <option value="all" {% if filter_status == 'all' %}selected{% endif %}>Semua status</option>
         <option value="locked" {% if filter_status == 'locked' %}selected{% endif %}>Terkunci</option>
+        <option value="active" {% if filter_status == 'active' %}selected{% endif %}>Mengerjakan</option>
+        <option value="not_started" {% if filter_status == 'not_started' %}selected{% endif %}>Belum mulai</option>
         <option value="finished" {% if filter_status == 'finished' %}selected{% endif %}>Selesai</option>
-        <option value="not_started" {% if filter_status == 'not_started' %}selected{% endif %}>Belum Mulai</option>
       </select>
     </div>
-
-    <!-- Search Input -->
     <div>
-      <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5 ml-1">Cari Peserta</label>
-      <div class="relative">
-        <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-stone-400 pointer-events-none"></i>
-        <input
-          type="text"
-          id="search-input"
-          name="q"
-          value="{{ search_query }}"
-          placeholder="Cari Nama / NIS..."
-          class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl pl-10 pr-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500"
-        />
-      </div>
+      <label for="search-input" class="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1.5 ml-1">Cari peserta</label>
+      <input type="search" id="search-input" name="q" value="{{ search_query }}" placeholder="Nama atau NIS"
+             class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600" />
     </div>
   </form>
 
