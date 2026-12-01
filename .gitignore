@@ -35,3 +35,6 @@ staticfiles/
 media/
 
 .env
+
+# Rekap berisi nama siswa: simpan lokal, jangan masuk git
+docs/rekap/
