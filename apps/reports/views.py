@@ -310,7 +310,9 @@ class SessionMonitoringTableView(SessionMonitoringView):
         }
         # Sidik isi tabel: bila sama dengan yang sudah dimiliki browser, jawab 304 tanpa merender ratusan kartu
         etag = '"%s"' % _monitoring_fingerprint(request, selected_schedule_id, data)
-        if request.headers.get('If-None-Match') == etag:
+        # Nginx gzip mengubah ETag menjadi W/"..."; browser mengirim balik bentuk itu
+        sent = [t.strip().removeprefix('W/') for t in request.headers.get('If-None-Match', '').split(',')]
+        if etag in sent:
             response = HttpResponseNotModified()
         else:
             response = render(request, 'reports/partials/monitoring_table.html', context)

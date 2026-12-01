@@ -110,3 +110,13 @@ def test_detail_table_answers_not_modified_when_nothing_changed(client, admin):
     ExamSession.objects.filter(pk=sessions[2].pk).update(status='locked', violation_count=3)
     changed = client.get(url, HTTP_HX_REQUEST='true', HTTP_IF_NONE_MATCH=etag)
     assert changed.status_code == 200 and changed.headers['ETag'] != etag
+
+
+@pytest.mark.django_db
+def test_detail_table_accepts_the_weak_etag_nginx_sends_back(client, admin):
+    # Nginx mengubah ETag menjadi W/"..." saat mengompres; browser mengirim balik bentuk itu
+    w, _, _ = _world_with_sessions(client)
+    client.force_login(admin)
+    url = reverse('reports:session_monitoring_table') + f'?schedule_id={w.schedule.id}&room_name=all&status=all&q='
+    etag = client.get(url, HTTP_HX_REQUEST='true').headers['ETag']
+    assert client.get(url, HTTP_HX_REQUEST='true', HTTP_IF_NONE_MATCH='W/' + etag).status_code == 304
