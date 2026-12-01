@@ -12,7 +12,6 @@
     isOfficial: {% if is_official_exam %}true{% else %}false{% endif %},
     totalCount: {{ total_count|default:1 }}
   })"
-  x-init="init()"
   translate="no"
   class="notranslate min-h-screen bg-slate-50 dark:bg-zinc-950 flex flex-col font-sans text-left transition-colors pb-28 lg:pb-10 select-none"
   oncontextmenu="return false;"
@@ -409,6 +408,9 @@
       autoSubmitExam() {
         // Sesi terkunci dinilai server saat waktunya habis; siswa yang terkunci tidak mengirim sendiri
         if (this.isLocked) return;
+        // Sekali saja: kiriman ulang membatalkan navigasi yang sedang berjalan dan membanjiri server saat lambat
+        if (this.finishSent) return;
+        this.finishSent = true;
         const form = document.getElementById('finish-exam-form');
         if (form) form.submit();
       },
