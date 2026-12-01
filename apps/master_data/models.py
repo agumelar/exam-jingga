@@ -140,6 +140,10 @@ class Student(models.Model):
     )
     status = models.CharField(max_length=50, default='aktif', help_text="Status Siswa (aktif, mutasi, lulus, dll)")
     email = models.CharField(max_length=255, null=True, blank=True)
+    photo_etag = models.CharField(max_length=128, blank=True, default='', help_text="ETag foto siswa dari Master Data")
+    photo_updated_at = models.DateTimeField(null=True, blank=True, help_text="Waktu pembaruan foto siswa dari Master Data")
+    photo_path = models.CharField(max_length=255, blank=True, default='', help_text="Nama berkas foto privat di storage lokal")
+    photo_content_type = models.CharField(max_length=50, blank=True, default='', help_text="MIME type berkas foto siswa")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -148,6 +152,30 @@ class Student(models.Model):
         ordering = ['full_name']
         verbose_name = 'Siswa'
         verbose_name_plural = 'Daftar Siswa'
+
+    @property
+    def has_photo(self):
+        return bool(self.photo_path)
+
+    @property
+    def photo_url(self):
+        if not self.photo_path:
+            return None
+        from django.urls import reverse
+        url = reverse('master_data:student_photo', kwargs={'student_id': self.id})
+        ver = (self.photo_etag or '').strip().strip('"').strip("'")
+        if ver:
+            return f"{url}?v={ver}"
+        return url
+
+    @property
+    def initials(self):
+        parts = [p for p in str(self.full_name or '').strip().split() if p]
+        if not parts:
+            return 'S'
+        if len(parts) == 1:
+            return parts[0][:2].upper()
+        return (parts[0][0] + parts[-1][0]).upper()
 
     def __str__(self):
         return f"{self.nis} - {self.full_name}"

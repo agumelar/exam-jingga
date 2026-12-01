@@ -106,9 +106,14 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Media files
+# Media files (public question illustrations & school branding assets)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Private storage (outside web root & MEDIA_ROOT; served only through authenticated Django views)
+PRIVATE_STUDENT_PHOTOS_DIR = Path(
+    os.environ.get('PRIVATE_STUDENT_PHOTOS_DIR', str(BASE_DIR / 'private_storage' / 'student_photos'))
+)
 
 # Backup sebelum hapus permanen paket ujian (scripts/backup_db.sh mode --arsip)
 BACKUP_DIR = os.environ.get('BACKUP_DIR', '/opt/exam-jingga-backups')

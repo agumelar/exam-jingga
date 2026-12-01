@@ -90,11 +90,28 @@ Diperbarui lewat polling HTMX tiap 30 detik (304 bila tidak berubah) atau saat f
 
           <!-- Student Name & Info -->
           <div class="space-y-3 mb-5">
-            <div>
-              <p class="text-xs font-medium text-stone-400 mb-0.5">Nama Peserta</p>
-              <h4 class="text-base font-bold text-stone-900 dark:text-white truncate">
-                {{ item.student.full_name }}
-              </h4>
+            <div class="flex items-center gap-3.5">
+              {% if item.student.has_photo %}
+                <img
+                  src="{{ item.student.photo_url }}"
+                  alt="Foto {{ item.student.full_name }}"
+                  loading="lazy"
+                  class="w-12 h-14 rounded-2xl object-cover object-top border border-stone-200 dark:border-stone-700 shrink-0 bg-stone-100 dark:bg-stone-800"
+                />
+              {% else %}
+                <div
+                  aria-hidden="true"
+                  class="w-12 h-14 rounded-2xl bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-900/60 font-bold text-sm flex items-center justify-center shrink-0"
+                >
+                  {{ item.student.initials }}
+                </div>
+              {% endif %}
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-medium text-stone-400 mb-0.5">Nama Peserta</p>
+                <h4 class="text-base font-bold text-stone-900 dark:text-white truncate">
+                  {{ item.student.full_name }}
+                </h4>
+              </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5">

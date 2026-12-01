@@ -60,4 +60,12 @@ class Command(BaseCommand):
         self.stdout.write(f"- Guru & GTK        : {result.get('teachers_count', 0)}")
         self.stdout.write(f"- Siswa Terdaftar   : {result.get('students_count', 0)}")
         self.stdout.write(f"- Siswa dinonaktifkan: {result.get('students_deactivated', 0)}")
+        photo_stats = result.get('photo_stats') or {}
+        if sum(photo_stats.values()) > 0:
+            self.stdout.write(
+                f"- Foto Siswa        : diunduh={photo_stats.get('downloaded', 0)}, "
+                f"dilewati={photo_stats.get('skipped', 0)}, "
+                f"dihapus={photo_stats.get('deleted', 0)}, "
+                f"gagal={photo_stats.get('failed', 0)}"
+            )
         self.stdout.write(self.style.SUCCESS(f"\n{result.get('message')}\n"))
