@@ -19,8 +19,25 @@
               </span>
             {% endif %}
           </div>
-          <div class="font-semibold text-sm text-stone-900 dark:text-white">
-            {{ s.full_name }}
+          <div class="flex items-center gap-3">
+            {% if s.has_photo %}
+              <img
+                src="{{ s.photo_url }}"
+                alt="Foto {{ s.full_name }}"
+                loading="lazy"
+                class="w-10 h-12 rounded-xl object-cover object-top border border-stone-200 dark:border-stone-700 shrink-0 bg-stone-100 dark:bg-stone-800"
+              />
+            {% else %}
+              <div
+                aria-hidden="true"
+                class="w-10 h-12 rounded-xl bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-900/50 font-bold text-xs flex items-center justify-center shrink-0"
+              >
+                {{ s.initials }}
+              </div>
+            {% endif %}
+            <div class="font-semibold text-sm text-stone-900 dark:text-white min-w-0 truncate">
+              {{ s.full_name }}
+            </div>
           </div>
           <div class="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 pt-1">
             <span class="inline-flex items-center gap-1 font-medium bg-stone-100 dark:bg-stone-800 px-2 py-1 rounded-lg text-stone-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700/80">
@@ -62,7 +79,24 @@
                 {{ s.nis }}
               </td>
               <td class="p-4 font-semibold text-stone-900 dark:text-white">
-                {{ s.full_name }}
+                <div class="flex items-center gap-3">
+                  {% if s.has_photo %}
+                    <img
+                      src="{{ s.photo_url }}"
+                      alt="Foto {{ s.full_name }}"
+                      loading="lazy"
+                      class="w-9 h-11 rounded-xl object-cover object-top border border-stone-200 dark:border-stone-700 shrink-0 bg-stone-100 dark:bg-stone-800"
+                    />
+                  {% else %}
+                    <div
+                      aria-hidden="true"
+                      class="w-9 h-11 rounded-xl bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-900/50 font-bold text-[11px] flex items-center justify-center shrink-0"
+                    >
+                      {{ s.initials }}
+                    </div>
+                  {% endif %}
+                  <span class="truncate">{{ s.full_name }}</span>
+                </div>
               </td>
               <td class="p-4">
                 <span class="px-2.5 py-1 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-medium border border-stone-200 dark:border-stone-700">

@@ -7,15 +7,19 @@ from django.urls import reverse
 from django.views.generic import View, ListView, TemplateView
 from django.utils.decorators import method_decorator
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, HttpResponseNotModified, JsonResponse
+from django.utils.http import http_date
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.contrib.auth import get_user_model
 from apps.accounts.decorators import admin_required
 from apps.accounts.models import Role
+from apps.accounts.policy import can_view_student_photo
 from .models import Major, ClassRoom, MasterSyncLog, Teacher, Student, Subject, TeacherAssignment
 from .services.openapi_sync import master_data_sync_service
+from .services.student_photos import resolve_photo_file
 from apps.reports.utils import excel_safe
 
 
@@ -935,3 +939,70 @@ class WebhookSyncView(View):
             defaults['sso_id'] = sso_uuid
         Teacher.objects.update_or_create(email=email, defaults=defaults)
         return JsonResponse({'status': 'success', 'message': 'Staff data synced successfully'})
+
+
+def _normalize_etag_for_compare(raw_tag: str) -> str:
+    """Hilangkan awalan weak ETag (`W/`) dari Nginx/proxy sebelum mencocokkan If-None-Match."""
+    tag = (raw_tag or '').strip()
+    if tag.startswith(('W/', 'w/')):
+        tag = tag[2:].strip()
+    return tag
+
+
+def _if_none_match_hit(header_value: str, current_etag: str) -> bool:
+    if not header_value or not current_etag:
+        return False
+    expected = _normalize_etag_for_compare(current_etag)
+    for part in header_value.split(','):
+        token = _normalize_etag_for_compare(part)
+        if token == '*' or (token and token == expected):
+            return True
+    return False
+
+
+@method_decorator(login_required, name='dispatch')
+class StudentPhotoView(View):
+    """
+    Menyajikan pas foto siswa dari penyimpanan privat dengan pemeriksaan sesi & peran (RBAC).
+    Foto tidak pernah diekspos sebagai URL publik atau file statis.
+    """
+
+    def get(self, request, student_id, *args, **kwargs):
+        student = get_object_or_404(Student.objects.select_related('class_room'), pk=student_id)
+        if not can_view_student_photo(request.user, student):
+            return HttpResponseForbidden('Anda tidak memiliki izin mengakses foto siswa ini.')
+
+        file_path = resolve_photo_file(student.photo_path)
+        if file_path is None:
+            raise Http404('Foto siswa belum tersedia.')
+
+        stat = file_path.stat()
+        raw_etag = (student.photo_etag or '').strip()
+        if raw_etag:
+            etag = raw_etag if (raw_etag.startswith('"') and raw_etag.endswith('"')) else f'"{raw_etag.strip(chr(34))}"'
+        else:
+            etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+
+        last_modified_ts = (
+            student.photo_updated_at.timestamp()
+            if student.photo_updated_at
+            else stat.st_mtime
+        )
+
+        if _if_none_match_hit(request.META.get('HTTP_IF_NONE_MATCH', ''), etag):
+            resp = HttpResponseNotModified()
+            resp['ETag'] = etag
+            resp['Cache-Control'] = 'private, max-age=3600'
+            resp['Vary'] = 'Cookie'
+            resp['X-Content-Type-Options'] = 'nosniff'
+            return resp
+
+        content_type = student.photo_content_type or 'image/jpeg'
+        response = FileResponse(file_path.open('rb'), content_type=content_type)
+        response['ETag'] = etag
+        response['Last-Modified'] = http_date(last_modified_ts)
+        response['Cache-Control'] = 'private, max-age=3600'
+        response['Vary'] = 'Cookie'
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Content-Disposition'] = 'inline'
+        return response

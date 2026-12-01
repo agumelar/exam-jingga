@@ -408,7 +408,7 @@ class SessionMonitoringTableView(SessionMonitoringView):
 
 
 def _monitoring_fingerprint(request, schedule_id, data):
-    rows = [(str(p['student'].id), p['status'], p['is_offline'], p['room_name'],
+    rows = [(str(p['student'].id), p['status'], p['is_offline'], p['room_name'], getattr(p['student'], 'photo_etag', ''),
              p['session'].violation_count if p['session'] else None,
              p['session'].score if p['session'] else None) for p in data['participants']]
     raw = json.dumps([str(request.user.pk), str(schedule_id), request.GET.urlencode(), data['total_count'],

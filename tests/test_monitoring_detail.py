@@ -135,4 +135,4 @@ def test_rows_are_compact_not_cards(client, admin):
     client.force_login(admin)
     html = client.get(TABLE, {'schedule_id': w.schedule.id}, HTTP_HX_REQUEST='true').content.decode()
     assert 'Nama Peserta' not in html
-    assert len(html.encode()) < 60_000
+    assert len(html.encode()) < 80_000, "50 baris ringkas (dengan foto) jauh di bawah ~520 KB versi kartu"

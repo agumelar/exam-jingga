@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from apps.accounts.models import Role
 from apps.accounts.services.keycloak_auth import get_m2m_access_token
 from apps.master_data.models import Major, ClassRoom, Teacher, Student
+from apps.master_data.services.student_photos import sync_student_photos
 from apps.master_data.services.teacher_identity import match_staff_to_teachers, real_nip
 
 logger = logging.getLogger(__name__)
@@ -503,12 +504,30 @@ class MasterDataSyncService:
 
         deactivated = self._deactivate_missing_students({s.nis for s in synced_students})
 
+        photo_stats = sync_student_photos(
+            raw_students=raw_students,
+            base_url=self.base_url,
+            token_provider=lambda: self._resolve_token(None),
+            initial_token=bearer_token,
+            on_progress=on_progress,
+        )
+
+        msg = f"Sinkronisasi berhasil: {len(synced_students)} siswa tersinkron, {deactivated} siswa yang tidak ada lagi di data pusat dinonaktifkan."
+        if sum(photo_stats.values()) > 0:
+            msg += (
+                f" Foto siswa: {photo_stats['downloaded']} diunduh, "
+                f"{photo_stats['skipped']} dilewati, "
+                f"{photo_stats['deleted']} dihapus, "
+                f"{photo_stats['failed']} gagal."
+            )
+
         return {
             'success': True,
             'count': len(synced_students),
             'deactivated': deactivated,
             'students': synced_students,
-            'message': f"Sinkronisasi berhasil: {len(synced_students)} siswa tersinkron, {deactivated} siswa yang tidak ada lagi di data pusat dinonaktifkan."
+            'photo_stats': photo_stats,
+            'message': msg,
         }
 
     def _deactivate_missing_students(self, fetched_nis):
@@ -537,6 +556,16 @@ class MasterDataSyncService:
         students_res = self.sync_students(raw_students=raw_students, bearer_token=bearer_token, on_progress=on_progress)
         teachers_res = self.sync_teachers(bearer_token=bearer_token, on_progress=on_progress)
 
+        photo_stats = students_res.get('photo_stats') or {}
+        photo_msg = ""
+        if sum(photo_stats.values()) > 0:
+            photo_msg = (
+                f" Foto: {photo_stats.get('downloaded', 0)} diunduh, "
+                f"{photo_stats.get('skipped', 0)} dilewati, "
+                f"{photo_stats.get('deleted', 0)} dihapus, "
+                f"{photo_stats.get('failed', 0)} gagal."
+            )
+
         return {
             'success': True,
             'majors_count': majors_res.get('count', 0),
@@ -544,10 +573,11 @@ class MasterDataSyncService:
             'teachers_count': teachers_res.get('count', 0),
             'students_count': students_res.get('count', 0),
             'students_deactivated': students_res.get('deactivated', 0),
+            'photo_stats': photo_stats,
             'message': (
                 f"Data Master diperbarui dari {self.base_url}. "
                 f"{students_res.get('count', 0)} Siswa Terdaftar, "
-                f"{classes_res.get('count', 0)} Rombel Kelas. {teachers_res.get('message', '')}"
+                f"{classes_res.get('count', 0)} Rombel Kelas. {teachers_res.get('message', '')}{photo_msg}"
             )
         }
 
