@@ -91,7 +91,7 @@ def test_monitoring_page_polls_overview_often_and_details_rarely(client, admin):
     client.force_login(admin)
     html = client.get(reverse('reports:session_monitoring')).content.decode()
     assert reverse(OVERVIEW) in html
-    assert "every 10s [document.visibilityState === 'visible']" in html
+    assert "every 10s [document.visibilityState === 'visible' && document.activeElement?.id !== 'tindakan-search']" in html
     assert "every 30s [document.visibilityState === 'visible']" in html
     assert 'every 5s' not in html
 
@@ -120,3 +120,23 @@ def test_detail_table_accepts_the_weak_etag_nginx_sends_back(client, admin):
     url = reverse('reports:session_monitoring_table') + f'?schedule_id={w.schedule.id}&room_name=all&status=all&q='
     etag = client.get(url, HTTP_HX_REQUEST='true').headers['ETag']
     assert client.get(url, HTTP_HX_REQUEST='true', HTTP_IF_NONE_MATCH='W/' + etag).status_code == 304
+
+
+@pytest.mark.django_db
+def test_attention_panel_has_a_search_box_that_survives_refresh(client, admin):
+    _, students, sessions = _world_with_sessions(client)
+    client.force_login(admin)
+    html = client.get(reverse(OVERVIEW)).content.decode()
+    assert 'id="tindakan-search"' in html and 'hx-preserve' in html
+    assert 'type="search"' in html and 'Cari nama, NIS, atau kelas' in html
+    locked = students[0]
+    assert f'data-search="{locked.full_name.lower()} {locked.nis} {locked.class_room.name.lower()}' in html
+
+
+@pytest.mark.django_db
+def test_overview_does_not_refresh_while_the_search_box_is_in_use(client, admin):
+    _world_with_sessions(client)
+    client.force_login(admin)
+    page = client.get(reverse('reports:session_monitoring')).content.decode()
+    assert "document.activeElement?.id !== 'tindakan-search'" in page
+    assert 'function filterTindakan()' in page

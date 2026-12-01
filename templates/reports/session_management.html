@@ -42,7 +42,7 @@
     <div
       id="monitoring-overview"
       hx-get="{% url 'reports:session_monitoring_overview' %}"
-      hx-trigger="load, every 10s [document.visibilityState === 'visible'], refreshMonitoring from:body"
+      hx-trigger="load, every 10s [document.visibilityState === 'visible' && document.activeElement?.id !== 'tindakan-search'], refreshMonitoring from:body"
       aria-live="polite"
     ></div>
   {% endif %}
@@ -172,4 +172,23 @@
   {% include 'components/m3/toast_region.html' %}
 
 </div>
+<script>
+  // Saring daftar Perlu tindakan di browser; diterapkan ulang setiap daftar diperbarui
+  function filterTindakan() {
+    const input = document.getElementById('tindakan-search');
+    const rows = document.querySelectorAll('#tindakan-list > li');
+    const q = (input ? input.value : '').trim().toLowerCase();
+    let shown = 0;
+    rows.forEach((li) => {
+      const match = !q || li.dataset.search.includes(q);
+      li.hidden = !match;
+      if (match) shown += 1;
+    });
+    const empty = document.getElementById('tindakan-empty');
+    if (empty) empty.hidden = shown > 0 || rows.length === 0;
+  }
+  document.body.addEventListener('htmx:afterSwap', (evt) => {
+    if (evt.detail.target && evt.detail.target.id === 'monitoring-overview') filterTindakan();
+  });
+</script>
 {% endblock %}

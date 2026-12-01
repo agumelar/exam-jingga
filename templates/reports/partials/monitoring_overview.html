@@ -50,9 +50,16 @@ Data dicache bersama beberapa detik (apps/reports/monitoring_overview.py); dipol
     <h3 id="tindakan-title" class="text-base font-bold text-stone-900 dark:text-white mb-1">Perlu tindakan ({{ attention|length }})</h3>
     <p class="text-xs text-stone-500 dark:text-stone-400 mb-3">Siswa terkunci dan siswa yang HP-nya tidak tersambung lebih dari 45 detik, dari semua paket.</p>
     {% if attention %}
-      <ul class="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+      <!-- Disaring di browser; hx-preserve menjaga isian saat daftar diperbarui -->
+      <label for="tindakan-search" class="sr-only">Cari siswa yang perlu tindakan</label>
+      <input type="search" id="tindakan-search" hx-preserve="true" autocomplete="off"
+             placeholder="Cari nama, NIS, atau kelas" oninput="filterTindakan()"
+             class="w-full mb-2 bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 rounded-2xl px-3.5 py-2.5 text-sm text-stone-900 dark:text-stone-100 focus-visible:outline-2 focus-visible:outline-orange-600" />
+      <p id="tindakan-empty" hidden class="text-sm text-stone-600 dark:text-stone-300 py-2">Tidak ada siswa yang cocok dengan pencarian.</p>
+      <ul id="tindakan-list" class="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
         {% for a in attention %}
-          <li class="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 dark:border-stone-800 px-3 py-2.5">
+          <li data-search="{{ a.name|lower }} {{ a.nis }} {{ a.class_name|lower }} {{ a.room|lower }} {{ a.subject|lower }}"
+              class="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 dark:border-stone-800 px-3 py-2.5">
             <div class="min-w-0">
               <p class="text-sm font-semibold text-stone-900 dark:text-white truncate">{{ a.name }}</p>
               <p class="text-xs text-stone-600 dark:text-stone-300 truncate">{{ a.class_name }} · {{ a.room }} · {{ a.subject }} {{ a.level|default:'' }}</p>
