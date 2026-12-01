@@ -11,6 +11,7 @@ urlpatterns = [
     path('teachers/', views.TeacherListView.as_view(), name='teachers'),
     path('teachers/export/', views.TeacherExportExcelView.as_view(), name='teachers_export'),
     path('students/', views.StudentListView.as_view(), name='students'),
+    path('students/<uuid:student_id>/photo/', views.StudentPhotoView.as_view(), name='student_photo'),
     path('students/export/', views.StudentExportExcelView.as_view(), name='students_export'),
     path('students/import/', views.StudentImportView.as_view(), name='students_import'),
     path('students/import/template/', views.StudentImportTemplateView.as_view(), name='students_import_template'),

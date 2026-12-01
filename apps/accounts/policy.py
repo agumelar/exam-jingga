@@ -69,6 +69,46 @@ def schedules_visible_to(user):
     return qs.filter(Q(teacher=teacher) | Q(exam__teacher=teacher))
 
 
+def can_view_student_photo(user, student):
+    """
+    Izin melihat pas foto siswa (data pribadi anak):
+    - Admin/kurikulum/platform/data admin/superuser: semua siswa.
+    - Guru: hanya siswa di kelas yang ia ampu atau peserta di paket ujian miliknya.
+    - Siswa: hanya fotonya sendiri.
+    """
+    if not user or not user.is_authenticated or student is None:
+        return False
+    if is_school_admin(user):
+        return True
+    if is_teacher(user):
+        teacher = teacher_of(user)
+        if teacher is None:
+            return False
+        from apps.master_data.models import TeacherAssignment
+        if student.class_room_id and TeacherAssignment.objects.filter(
+            teacher=teacher, class_room_id=student.class_room_id
+        ).exists():
+            return True
+        visible_schedules = schedules_visible_to(user)
+        if student.class_room_id:
+            if visible_schedules.filter(class_room_id=student.class_room_id).exists():
+                return True
+            if student.class_room and student.class_room.level and visible_schedules.filter(
+                class_room__isnull=True, exam__level=student.class_room.level
+            ).exists():
+                return True
+        from apps.exam_engine.models import ExamSession
+        if ExamSession.objects.filter(
+            student=student, schedule__exam__in=exams_visible_to(user)
+        ).exists():
+            return True
+        return False
+    if student.user_id == user.id:
+        return True
+    user_nis = str(getattr(user, 'nis', '') or '').strip()
+    return bool(user_nis and student.user_id is None and student.nis == user_nis)
+
+
 def nav_permissions(request):
     """Context processor: flag menu sidebar dari kebijakan yang sama dengan server."""
     user = getattr(request, 'user', None)
