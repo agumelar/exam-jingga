@@ -401,6 +401,126 @@
       </div>
     </div>
 
+    <!-- 6. PEMBATASAN LOKASI SEKOLAH (GEOLOKASI UJIAN) -->
+    <div id="geo-settings-card" class="bg-white dark:bg-stone-900 p-6 sm:p-8 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4 text-orange-600"></i>
+            <span>Pembatasan Lokasi Sekolah (Geolokasi Ujian)</span>
+          </h3>
+          <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">
+            Wajibkan siswa berada di area sekolah saat memasukkan token ujian, atau matikan kapan saja (ON/OFF).
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="btn-capture-school-geo"
+            class="px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/40 dark:hover:bg-orange-950/70 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-900/60 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+            <span>Ambil Lokasi Saat Ini</span>
+          </button>
+          <a
+            id="btn-open-school-maps"
+            href="{% if settings.school_latitude != None and settings.school_longitude != None %}https://maps.google.com/?q={{ settings.school_latitude }},{{ settings.school_longitude }}{% else %}#{% endif %}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="{% if settings.school_latitude == None or settings.school_longitude == None %}hidden{% endif %} px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 text-xs font-semibold flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>Cek Google Maps</span>
+          </a>
+        </div>
+      </div>
+
+      <p id="geo-capture-feedback" class="hidden text-xs font-medium rounded-xl px-3 py-2"></p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="space-y-1.5 lg:col-span-2">
+          <label for="set-geo-mode" class="text-xs font-medium text-stone-700 dark:text-stone-300 ml-1">Status Fitur Geolokasi</label>
+          <select
+            id="set-geo-mode"
+            name="geo_mode"
+            class="w-full bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-800 rounded-2xl p-3 text-xs font-medium outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+          >
+            <option value="off" {% if settings.geo_mode == 'off' or not settings.geo_mode %}selected{% endif %}>Mati (Bebas Lokasi)</option>
+            <option value="official" {% if settings.geo_mode == 'official' %}selected{% endif %}>Hanya Ujian Resmi (PTS, PAS, PAT, SAJ)</option>
+            <option value="all" {% if settings.geo_mode == 'all' %}selected{% endif %}>Semua Ujian (Termasuk UH)</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="set-school-lat" class="text-xs font-medium text-stone-700 dark:text-stone-300 ml-1">Latitude Sekolah</label>
+          <input
+            id="set-school-lat"
+            type="text"
+            inputmode="decimal"
+            name="school_latitude"
+            value="{{ settings.school_latitude|default_if_none:'' }}"
+            placeholder="Cth: -6.993812"
+            class="w-full bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-800 rounded-2xl p-3 text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-orange-500"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="set-school-lng" class="text-xs font-medium text-stone-700 dark:text-stone-300 ml-1">Longitude Sekolah</label>
+          <input
+            id="set-school-lng"
+            type="text"
+            inputmode="decimal"
+            name="school_longitude"
+            value="{{ settings.school_longitude|default_if_none:'' }}"
+            placeholder="Cth: 107.224105"
+            class="w-full bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-800 rounded-2xl p-3 text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-orange-500"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="set-school-radius" class="text-xs font-medium text-stone-700 dark:text-stone-300 ml-1">Radius Maksimal (meter)</label>
+          <input
+            id="set-school-radius"
+            type="number"
+            name="school_radius_meters"
+            min="20"
+            max="5000"
+            value="{{ settings.school_radius_meters|default:150 }}"
+            class="w-full bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-800 rounded-2xl p-3 text-xs font-medium outline-none focus:ring-2 focus:ring-orange-500"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="space-y-1.5">
+          <label for="set-geo-acc" class="text-xs font-medium text-stone-700 dark:text-stone-300 ml-1">Batas Akurasi GPS Maksimal (meter)</label>
+          <input
+            id="set-geo-acc"
+            type="number"
+            name="geo_max_accuracy_meters"
+            min="20"
+            max="2000"
+            value="{{ settings.geo_max_accuracy_meters|default:250 }}"
+            class="w-full bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-800 rounded-2xl p-3 text-xs font-medium outline-none focus:ring-2 focus:ring-orange-500"
+          />
+          <p class="text-[11px] text-stone-400 ml-1">Menolak sinyal GPS yang meleset terlalu jauh (default 250 m).</p>
+        </div>
+
+        <div class="space-y-1.5 md:col-span-2">
+          <label for="set-allowed-ips" class="text-xs font-medium text-stone-700 dark:text-stone-300 ml-1">Daftar IP / Subnet WiFi-LAN Sekolah (Opsional, lolos tanpa GPS)</label>
+          <textarea
+            id="set-allowed-ips"
+            name="school_allowed_ips"
+            rows="2"
+            placeholder="Cth: 103.xxx.xxx.xxx, 192.168.10.0/24"
+            class="w-full bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-800 rounded-2xl p-3 text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-orange-500"
+          >{{ settings.school_allowed_ips|default:'' }}</textarea>
+          <p class="text-[11px] text-stone-400 ml-1">Berguna untuk PC Lab Komputer tanpa GPS. Pisahkan beberapa IP atau CIDR dengan koma atau baris baru.</p>
+        </div>
+      </div>
+    </div>
+
     <!-- FLOATING SUBMIT BUTTON -->
     <div class="fixed bottom-6 right-6 z-40">
       <button
@@ -415,4 +535,61 @@
   </form>
 
 </div>
+
+<script>
+(function () {
+  const btn = document.getElementById('btn-capture-school-geo');
+  const latEl = document.getElementById('set-school-lat');
+  const lngEl = document.getElementById('set-school-lng');
+  const mapEl = document.getElementById('btn-open-school-maps');
+  const feedbackEl = document.getElementById('geo-capture-feedback');
+  if (!btn || !latEl || !lngEl) return;
+
+  function syncMapLink() {
+    if (!mapEl) return;
+    const lat = latEl.value.trim();
+    const lng = lngEl.value.trim();
+    if (lat && lng) {
+      mapEl.href = 'https://maps.google.com/?q=' + encodeURIComponent(lat + ',' + lng);
+      mapEl.classList.remove('hidden');
+    } else {
+      mapEl.classList.add('hidden');
+    }
+  }
+
+  function showFeedback(text, ok) {
+    if (!feedbackEl) return;
+    feedbackEl.textContent = text;
+    feedbackEl.className = 'text-xs font-medium rounded-xl px-3 py-2 ' + (
+      ok
+        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50'
+        : 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-900/50'
+    );
+  }
+
+  latEl.addEventListener('input', syncMapLink);
+  lngEl.addEventListener('input', syncMapLink);
+
+  btn.addEventListener('click', function () {
+    if (!navigator.geolocation) {
+      showFeedback('Browser ini tidak mendukung sensor lokasi (Geolocation). Isi Latitude & Longitude secara manual.', false);
+      return;
+    }
+    showFeedback('Mengambil koordinat lokasi saat ini...', true);
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        latEl.value = pos.coords.latitude.toFixed(6);
+        lngEl.value = pos.coords.longitude.toFixed(6);
+        syncMapLink();
+        const acc = pos.coords.accuracy ? ' (±' + Math.round(pos.coords.accuracy) + ' m)' : '';
+        showFeedback('Koordinat berhasil diambil' + acc + '. Klik "Simpan Semua Pengaturan" untuk menyimpan.', true);
+      },
+      function () {
+        showFeedback('Gagal mengambil lokasi otomatis. Pastikan izin lokasi browser aktif atau isi koordinat manual.', false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
+})();
+</script>
 {% endblock %}

@@ -1010,6 +1010,68 @@ class SettingsView(View):
         except (TypeError, ValueError):
             messages.error(request, "KKM harus angka 0 sampai 100.")
 
+        # Pembatasan Lokasi Sekolah (Geolokasi Ujian)
+        if 'geo_mode' in request.POST:
+            import math
+            requested_mode = (request.POST.get('geo_mode') or 'off').strip().lower()
+            if requested_mode not in {'off', 'official', 'all'}:
+                requested_mode = 'off'
+
+            raw_lat = (request.POST.get('school_latitude') or '').strip().replace(',', '.')
+            raw_lng = (request.POST.get('school_longitude') or '').strip().replace(',', '.')
+            parsed_lat = None
+            parsed_lng = None
+            coord_error = False
+
+            if raw_lat or raw_lng:
+                try:
+                    parsed_lat = float(raw_lat)
+                    parsed_lng = float(raw_lng)
+                    if not (
+                        math.isfinite(parsed_lat) and math.isfinite(parsed_lng)
+                        and -90.0 <= parsed_lat <= 90.0 and -180.0 <= parsed_lng <= 180.0
+                    ):
+                        coord_error = True
+                except ValueError:
+                    coord_error = True
+
+            if coord_error:
+                messages.error(request, "Koordinat Latitude/Longitude sekolah tidak valid.")
+            else:
+                settings.school_latitude = parsed_lat
+                settings.school_longitude = parsed_lng
+
+            try:
+                radius = int(float(request.POST.get('school_radius_meters', settings.school_radius_meters or 150)))
+                if 20 <= radius <= 5000:
+                    settings.school_radius_meters = radius
+                else:
+                    messages.error(request, "Radius lokasi sekolah harus antara 20 sampai 5000 meter.")
+            except (TypeError, ValueError):
+                messages.error(request, "Radius lokasi sekolah harus berupa angka bulat.")
+
+            try:
+                max_acc = int(float(request.POST.get('geo_max_accuracy_meters', settings.geo_max_accuracy_meters or 250)))
+                if 20 <= max_acc <= 2000:
+                    settings.geo_max_accuracy_meters = max_acc
+                else:
+                    messages.error(request, "Batas akurasi GPS harus antara 20 sampai 2000 meter.")
+            except (TypeError, ValueError):
+                messages.error(request, "Batas akurasi GPS harus berupa angka bulat.")
+
+            if 'school_allowed_ips' in request.POST:
+                settings.school_allowed_ips = (request.POST.get('school_allowed_ips') or '').strip()
+
+            if requested_mode in ('official', 'all') and (
+                settings.school_latitude is None or settings.school_longitude is None
+            ):
+                messages.error(
+                    request,
+                    "Koordinat Latitude dan Longitude sekolah wajib diisi sebelum mengaktifkan pembatasan lokasi.",
+                )
+            else:
+                settings.geo_mode = requested_mode
+
         # Direct URL Fields
         for url_field in ['logo_left_url', 'logo_right_url', 'watermark_url', 'school_seal_url', 'headmaster_signature_url', 'curriculum_signature_url']:
             val = request.POST.get(url_field)

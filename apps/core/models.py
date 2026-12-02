@@ -3,6 +3,12 @@ from django.db import models
 
 class SchoolSetting(models.Model):
     """Singleton-style model storing school identity, letterhead, and exam execution settings."""
+    GEO_MODE_CHOICES = [
+        ('off', 'Mati (Bebas Lokasi)'),
+        ('official', 'Hanya Ujian Resmi (PTS, PAS, PAT, SAJ)'),
+        ('all', 'Semua Ujian (Termasuk UH)'),
+    ]
+
     school_name = models.CharField(max_length=255, default='SMK NEGERI 1 RONGGA')
     school_address = models.TextField(blank=True, default='')
     school_website = models.CharField(max_length=255, blank=True, default='')
@@ -34,6 +40,36 @@ class SchoolSetting(models.Model):
     header_1 = models.CharField(max_length=255, blank=True, default='', help_text="Kop Surat Baris 1")
     header_2 = models.CharField(max_length=255, blank=True, default='', help_text="Kop Surat Baris 2")
     header_3 = models.CharField(max_length=255, blank=True, default='', help_text="Kop Surat Baris 3")
+
+    geo_mode = models.CharField(
+        max_length=20,
+        choices=GEO_MODE_CHOICES,
+        default='off',
+        help_text="Mode pembatasan lokasi sekolah saat siswa masuk ujian",
+    )
+    school_latitude = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Latitude titik pusat lokasi sekolah",
+    )
+    school_longitude = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Longitude titik pusat lokasi sekolah",
+    )
+    school_radius_meters = models.PositiveIntegerField(
+        default=150,
+        help_text="Radius maksimal lokasi sekolah dalam meter",
+    )
+    geo_max_accuracy_meters = models.PositiveIntegerField(
+        default=250,
+        help_text="Batas akurasi GPS maksimal yang diterima (meter)",
+    )
+    school_allowed_ips = models.TextField(
+        blank=True,
+        default='',
+        help_text="Daftar IP publik atau subnet CIDR WiFi/LAN sekolah (opsional, pisahkan koma/baris baru)",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -163,7 +163,7 @@
                 {% else %}
                   <button 
                     type="button"
-                    @click="openTokenModal('{{ item.schedule.id }}', '{{ item.schedule.exam.title|escapejs }}', '{{ item.schedule.exam.exam_type|escapejs }}')" 
+                    @click="openTokenModal('{{ item.schedule.id }}', '{{ item.schedule.exam.title|escapejs }}', '{{ item.schedule.exam.exam_type|escapejs }}', {{ item.requires_geo|yesno:'true,false' }})" 
                     class="w-full sm:w-auto bg-orange-600 hover:bg-orange-700 text-white px-8 py-4 rounded-2xl font-semibold text-xs tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-orange-600/25 transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0"
                   >
                     <span>{% if item.student_status == 'active' or item.student_status == 'locked' %}Lanjutkan Ujian{% else %}Masuk Ujian{% endif %}</span>
@@ -335,6 +335,31 @@
         {% csrf_token %}
         <input type="hidden" name="schedule_id" :value="selectedScheduleId">
         <input type="hidden" name="token" :value="tokenString">
+        <input type="hidden" name="geo_lat" :value="geoLat">
+        <input type="hidden" name="geo_lng" :value="geoLng">
+        <input type="hidden" name="geo_accuracy" :value="geoAccuracy">
+
+        <!-- Geolocation Status Banner (ketika ujian mewajibkan verifikasi lokasi sekolah) -->
+        <div
+          x-show="selectedRequiresGeo"
+          x-cloak
+          class="rounded-2xl p-3 text-xs font-medium border flex items-center justify-between gap-2.5"
+          :class="geoStatus === 'ready'
+            ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300'
+            : (geoStatus === 'error'
+              ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/50 text-red-800 dark:text-red-300'
+              : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300')"
+        >
+          <span class="leading-snug" x-text="geoMessage"></span>
+          <button
+            type="button"
+            x-show="geoStatus !== 'loading'"
+            @click="requestStudentLocation()"
+            class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-zinc-900 border border-current/20 font-semibold text-[11px] cursor-pointer hover:opacity-90"
+          >
+            Coba Lagi
+          </button>
+        </div>
 
         <div 
           @paste="handlePaste($event)"
@@ -361,7 +386,7 @@
 
         <button
           type="submit"
-          :disabled="tokenString.length !== 6 || submitting"
+          :disabled="tokenString.length !== 6 || submitting || (selectedRequiresGeo && geoStatus === 'loading')"
           class="w-full bg-orange-700 hover:bg-orange-800 text-white py-4 rounded-2xl font-semibold text-sm tracking-wide transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
         >
           <template x-if="submitting">
@@ -392,6 +417,12 @@
       selectedScheduleId: '',
       selectedExamTitle: '',
       selectedExamType: '',
+      selectedRequiresGeo: false,
+      geoStatus: 'idle',
+      geoMessage: '',
+      geoLat: '',
+      geoLng: '',
+      geoAccuracy: '',
       digits: ['', '', '', '', '', ''],
       submitting: false,
 
@@ -403,15 +434,49 @@
         window.toggleTheme();
       },
 
-      openTokenModal(schId, title, type) {
+      requestStudentLocation() {
+        if (!navigator.geolocation) {
+          this.geoStatus = 'error';
+          this.geoMessage = 'Browser tidak mendukung GPS/Geolocation. Gunakan browser HP modern.';
+          return;
+        }
+        this.geoStatus = 'loading';
+        this.geoMessage = 'Mengambil lokasi GPS sekolah...';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            this.geoLat = String(pos.coords.latitude);
+            this.geoLng = String(pos.coords.longitude);
+            this.geoAccuracy = pos.coords.accuracy ? String(Math.round(pos.coords.accuracy)) : '';
+            this.geoStatus = 'ready';
+            const accTxt = this.geoAccuracy ? ` (±${this.geoAccuracy} m)` : '';
+            this.geoMessage = `Lokasi GPS terdeteksi${accTxt}.`;
+          },
+          () => {
+            this.geoStatus = 'error';
+            this.geoMessage = 'Gagal mengambil lokasi. Aktifkan GPS dan izinkan akses lokasi lalu tekan Coba Lagi.';
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+        );
+      },
+
+      openTokenModal(schId, title, type, requiresGeo = false) {
         this.selectedScheduleId = schId;
         this.selectedExamTitle = title;
         this.selectedExamType = type;
+        this.selectedRequiresGeo = Boolean(requiresGeo);
+        this.geoStatus = 'idle';
+        this.geoMessage = '';
+        this.geoLat = '';
+        this.geoLng = '';
+        this.geoAccuracy = '';
         this.digits = ['', '', '', '', '', ''];
         this.submitting = false;
         const errContainer = document.getElementById('token-error-container');
         if (errContainer) errContainer.innerHTML = '';
         this.showTokenModal = true;
+        if (this.selectedRequiresGeo) {
+          this.requestStudentLocation();
+        }
         setTimeout(() => {
           const first = document.getElementById('otp-box-0');
           if (first) first.focus();

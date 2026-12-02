@@ -16,9 +16,16 @@ from django.views import View
 from django.views.decorators.cache import never_cache
 
 from apps.accounts.models import Role
+from apps.core.models import SchoolSetting
 from apps.master_data.models import Student
 from apps.schedules.models import Schedule
 from apps.exam_engine.eligibility import COLLABORATIVE_TYPES, eligible_schedules_for, student_block_reason
+from apps.exam_engine.geolocation import (
+    get_client_ip,
+    is_geolocation_required,
+    is_ip_in_allowed_list,
+    verify_student_location,
+)
 from apps.exam_engine.models import ExamSession, StudentAnswer
 from apps.exam_engine.utils import (
     finalize_if_time_up,
@@ -96,12 +103,16 @@ class StudentDashboardView(View):
             for sess in ExamSession.objects.filter(student=student):
                 sessions_by_schedule[sess.schedule_id] = sess
 
+        school_settings = SchoolSetting.get_settings()
+        geo_ip_allowed = is_ip_in_allowed_list(get_client_ip(request), school_settings.school_allowed_ips)
+
         now = timezone.now()
         available_exams = []
         for sch in eligible:
             sess = sessions_by_schedule.get(sch.id)
             if sess and sess.status == 'finished':
                 continue
+            requires_geo = is_geolocation_required(sch.exam, school_settings) and not geo_ip_allowed
             available_exams.append({
                 'schedule': sch,
                 'student_status': sess.status if sess else 'not_started',
@@ -109,6 +120,7 @@ class StudentDashboardView(View):
                 'session_id': sess.id if sess else None,
                 'is_time_ended': bool(sch.end_time and now > sch.end_time),
                 'is_not_started': bool(sch.start_time and now < sch.start_time),
+                'requires_geo': requires_geo,
             })
 
         exam_history = []
@@ -143,6 +155,8 @@ class StudentDashboardView(View):
                 'room_name': logistic.room_name if logistic else '-',
                 'session_name': logistic.session_name if logistic else '-',
             },
+            'geo_mode': school_settings.geo_mode,
+            'geo_radius_meters': school_settings.school_radius_meters,
             'now': now,
             'score_popup': score_popup,
             'reset_notice': request.GET.get('sesi') == 'direset',
@@ -228,13 +242,33 @@ class ConfirmTokenView(View):
         if schedule.token.strip().upper() != entered_token:
             return reject("Token ujian tidak valid. Minta token dari guru di ruang ujian.")
 
+        geo = verify_student_location(request, schedule.exam, SchoolSetting.get_settings())
+        if not geo['allowed']:
+            return reject(geo['error'])
+
         if existing:
             session = existing
+            if not session.start_location_method and geo['method']:
+                ExamSession.objects.filter(pk=session.pk).update(
+                    start_latitude=geo['lat'],
+                    start_longitude=geo['lng'],
+                    start_distance_m=geo['distance_m'],
+                    start_accuracy_m=geo['accuracy_m'],
+                    start_location_method=geo['method'],
+                )
         else:
             session, _ = ExamSession.objects.get_or_create(
                 student=student,
                 schedule=schedule,
-                defaults={'status': 'active', 'remaining_seconds': (schedule.exam.duration or 60) * 60},
+                defaults={
+                    'status': 'active',
+                    'remaining_seconds': (schedule.exam.duration or 60) * 60,
+                    'start_latitude': geo['lat'],
+                    'start_longitude': geo['lng'],
+                    'start_distance_m': geo['distance_m'],
+                    'start_accuracy_m': geo['accuracy_m'],
+                    'start_location_method': geo['method'],
+                },
             )
         initialize_session_answers(session)
 

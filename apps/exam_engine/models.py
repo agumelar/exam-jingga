@@ -63,6 +63,11 @@ class ExamSession(models.Model):
         blank=True,
         help_text="Heartbeat terakhir dari browser siswa (untuk monitoring koneksi)"
     )
+    start_latitude = models.FloatField(null=True, blank=True)
+    start_longitude = models.FloatField(null=True, blank=True)
+    start_distance_m = models.FloatField(null=True, blank=True)
+    start_accuracy_m = models.FloatField(null=True, blank=True)
+    start_location_method = models.CharField(max_length=16, blank=True, default='')
 
     class Meta:
         db_table = 'exam_sessions'
