@@ -56,10 +56,17 @@ def _enrich_schedule_data(schedules, actor):
     )
 
     enriched = []
+    package_info = {}
     for s in schedules:
         exam = s.exam
         if not exam:
             continue
+        if exam.id not in package_info:
+            package_info[exam.id] = _package_info(exam)
+        info = package_info[exam.id]
+        s.class_label = s.class_room.name if s.class_room else (info['classes'] or s.cluster_classes_text)
+        s.package_no, s.package_total = info['no'], info['total']
+        s.shared_packages = [p for p in info['siblings'] if current_teacher and current_teacher.id in p['teacher_ids']]
 
         all_eq = exam.exam_questions.select_related('question__created_by').all()
         total_selected = len(all_eq)
@@ -108,6 +115,24 @@ def _enrich_schedule_data(schedules, actor):
         s.can_purge = s.is_archived and archive.can_purge(actor)
         enriched.append(s)
     return enriched
+
+
+def _package_classes(exam):
+    from apps.exam_engine.eligibility import expected_class_ids_for_exam
+    names = ClassRoom.objects.filter(id__in=expected_class_ids_for_exam(exam)).values_list('name', flat=True)
+    return ', '.join(sorted(names))
+
+
+def _package_info(exam):
+    """Kelas sebenarnya dari paket dan urutannya di antara paket saudara (satu ujian bersama yang dipecah per kelompok guru)."""
+    group = [exam] + list(lifecycle.sibling_exams(exam).prefetch_related('schedules'))
+    labels = {e.id: _package_classes(e) for e in group}
+    ordered = sorted(group, key=lambda e: (labels[e.id] or '~', str(e.id)))
+    numbers = {e.id: i for i, e in enumerate(ordered, start=1)}
+    siblings = [{'no': numbers[e.id], 'classes': labels[e.id],
+                 'teacher_ids': {sch.teacher_id for sch in e.schedules.all() if sch.teacher_id}}
+                for e in ordered if e.id != exam.id]
+    return {'classes': labels[exam.id], 'no': numbers[exam.id], 'total': len(group), 'siblings': siblings}
 
 
 def _scoped_schedules(actor):

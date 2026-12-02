@@ -259,6 +259,7 @@ def toggle_question(exam_id, question, actor):
             if not actor.is_admin and question.created_by_id != getattr(actor.teacher, 'id', None):
                 raise LifecycleError("Soal ini dipilih guru lain dan hanya bisa dilepas olehnya.", status=403)
             existing.delete()
+            _mirror_to_siblings(exam, question, selected=False)
             return False
 
         problem = _question_problem(exam, question, actor)
@@ -276,7 +277,55 @@ def toggle_question(exam_id, question, actor):
 
         next_number = (exam.exam_questions.aggregate(m=Max('order_number'))['m'] or 0) + 1
         ExamQuestion.objects.create(exam=exam, question=question, order_number=next_number)
+        _mirror_to_siblings(exam, question, selected=True)
         return True
+
+
+SHARED_SELECTION_TYPES = {'PAS', 'PAT', 'SAJ', 'PAS/PAT'}
+
+
+def sibling_exams(exam, teacher=None):
+    """
+    Paket lain dari mapel, jenjang, jenis, dan tanggal yang sama: satu ujian bersama yang dipecah per kelompok guru.
+    Dengan teacher, hanya paket yang juga diikuti guru itu.
+    """
+    if exam.exam_type not in SHARED_SELECTION_TYPES or not exam.start_time:
+        return Exam.objects.none()
+    qs = (Exam.objects.filter(subject_id=exam.subject_id, level=exam.level, exam_type=exam.exam_type,
+                              start_time__date=timezone.localtime(exam.start_time).date(), archived_at__isnull=True)
+          .exclude(pk=exam.pk))
+    if teacher is not None:
+        qs = qs.filter(schedules__teacher=teacher)
+    return qs.distinct()
+
+
+def _mirror_to_siblings(exam, question, selected):
+    """
+    Soal guru yang sama selalu sama di semua kelasnya (keputusan sekolah 2 Des 2026): pilihan atau pelepasan soal
+    ikut diterapkan di paket saudara yang juga diikuti penulis soal. Paket yang sudah diajukan atau penuh dilewati.
+    """
+    from django.db.models import Max
+    from apps.schedules.models import ExamQuestion
+
+    author = question.created_by
+    if author is None:
+        return
+    # PostgreSQL menolak FOR UPDATE bersama DISTINCT, jadi kunci lewat daftar id; urut pk mencegah deadlock
+    ids = list(sibling_exams(exam, author).values_list('pk', flat=True))
+    for sibling in Exam.objects.select_for_update().filter(pk__in=ids).order_by('pk'):
+        if sibling.status != 'pending_selection':
+            continue
+        existing = ExamQuestion.objects.filter(exam=sibling, question=question)
+        if not selected:
+            existing.delete()
+            continue
+        if existing.exists() or sibling.exam_questions.count() >= sibling.target_question_count:
+            continue
+        mine = sibling.exam_questions.filter(question__created_by=author).count()
+        if mine >= teacher_quota_for(sibling, author):
+            continue
+        next_number = (sibling.exam_questions.aggregate(m=Max('order_number'))['m'] or 0) + 1
+        ExamQuestion.objects.create(exam=sibling, question=question, order_number=next_number)
 
 
 def renumber_questions(exam):

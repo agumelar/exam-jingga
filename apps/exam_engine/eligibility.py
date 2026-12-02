@@ -83,14 +83,8 @@ def eligible_schedules_for(student):
     return result
 
 
-def expected_students_for_exam(exam, allowed_class_ids=None):
-    """
-    Siswa aktif yang seharusnya mengerjakan paket ini, dengan aturan yang sama seperti eligible_schedules_for.
-    Dipakai monitoring, rekap nilai, dan export supaya jumlah peserta sama di semua layar.
-    allowed_class_ids: batasi ke kelas tertentu (guru hanya kelas yang ia ajar), None = tanpa batas.
-    """
-    from apps.master_data.models import Student
-
+def expected_class_ids_for_exam(exam, allowed_class_ids=None):
+    """Kelas sasaran paket, dengan aturan yang sama seperti eligible_schedules_for (lihat expected_students_for_exam)."""
     schedules = list(exam.schedules.all())
     class_ids = {s.class_room_id for s in schedules if s.class_room_id}
     if any(s.class_room_id is None for s in schedules) and exam.level:
@@ -109,4 +103,16 @@ def expected_students_for_exam(exam, allowed_class_ids=None):
                 class_ids.add(class_id)
     if allowed_class_ids is not None:
         class_ids &= set(allowed_class_ids)
+    return class_ids
+
+
+def expected_students_for_exam(exam, allowed_class_ids=None):
+    """
+    Siswa aktif yang seharusnya mengerjakan paket ini, dengan aturan yang sama seperti eligible_schedules_for.
+    Dipakai monitoring, rekap nilai, dan export supaya jumlah peserta sama di semua layar.
+    allowed_class_ids: batasi ke kelas tertentu (guru hanya kelas yang ia ajar), None = tanpa batas.
+    """
+    from apps.master_data.models import Student
+
+    class_ids = expected_class_ids_for_exam(exam, allowed_class_ids)
     return Student.objects.filter(status='aktif', class_room_id__in=class_ids).select_related('class_room', 'major')

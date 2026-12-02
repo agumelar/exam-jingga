@@ -69,7 +69,11 @@ M3 Elevated Schedule Card with 100% UI fidelity matching React ScheduleCard.jsx
     </div>
 
     <!-- Session Badge for PAS/PAT/SAJ -->
-    {% if s.exam.exam_type in 'PAS PAT PAS/PAT SAJ' %}
+    {% if s.package_total > 1 %}
+      <span class="bg-blue-100 dark:bg-blue-950/50 px-3 py-1 rounded-lg text-xs font-semibold text-blue-800 dark:text-blue-200">
+        Paket {{ s.package_no }} dari {{ s.package_total }}
+      </span>
+    {% elif s.exam.exam_type in 'PAS PAT PAS/PAT SAJ' %}
       <span class="bg-stone-100 dark:bg-stone-800 px-3 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-stone-400">
         {{ s.session_display }}
       </span>
@@ -82,12 +86,19 @@ M3 Elevated Schedule Card with 100% UI fidelity matching React ScheduleCard.jsx
   </h3>
 
   <!-- Mapel | Kelas Subtitle -->
-  <p class="text-orange-600 dark:text-orange-500 font-semibold text-xs mb-6 truncate" title="{{ s.exam.subject.name }} | {{ s.cluster_classes_text }}">
-    {{ s.exam.subject.name }} | {{ s.cluster_classes_text }}
+  <p class="text-orange-600 dark:text-orange-500 font-semibold text-xs mb-6 truncate" title="{{ s.exam.subject.name }} | {{ s.class_label }}">
+    {{ s.exam.subject.name }} | {{ s.class_label }}
   </p>
 
   <!-- Metadata Icons -->
   <div class="space-y-3 mb-8 text-stone-500 dark:text-stone-400 text-xs font-medium">
+    {% if s.package_total > 1 %}
+    <!-- Ujian bersama yang dipecah per kelompok guru: isi paket dan paket lain yang memakai pilihan guru ini -->
+    <div class="flex items-start gap-3">
+      <i data-lucide="list-checks" class="w-4 h-4 text-orange-500 shrink-0" aria-hidden="true"></i>
+      <span>Soal paket {{ s.total_question_count }}/{{ s.exam.target_question_count }}{% if s.shared_packages %} · pilihan soal Anda juga dipakai di {% for p in s.shared_packages %}Paket {{ p.no }} ({{ p.classes }}){% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</span>
+    </div>
+    {% endif %}
     <!-- Waktu Pelaksanaan -->
     <div class="flex items-center gap-3">
       <i data-lucide="calendar" class="w-4 h-4 text-orange-500 shrink-0"></i>
