@@ -4,10 +4,12 @@ from django.views.generic import View
 from django.utils.decorators import method_decorator
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Exists, OuterRef
 from apps.accounts.decorators import teacher_required
 from apps.accounts.models import Role
 from apps.master_data.models import Subject, Teacher, ClassRoom, TeacherAssignment
+from apps.schedules.models import ExamQuestion
+from apps.exam_engine.models import StudentAnswer
 from .models import Question
 from .forms import QuestionForm
 
@@ -89,6 +91,13 @@ def get_scoped_questions_queryset(request):
             Q(option_e__icontains=q) |
             Q(subject__name__icontains=q)
         )
+
+    qs = qs.annotate(
+        is_used_in_exam=(
+            Exists(ExamQuestion.objects.filter(question_id=OuterRef('pk')))
+            | Exists(StudentAnswer.objects.filter(question_id=OuterRef('pk')))
+        )
+    )
 
     return qs
 
@@ -661,6 +670,23 @@ class QuestionEditView(View):
         return render(request, self.modal_template_name, context, status=400)
 
 
+def _cleanup_question_images(question):
+    """Menghapus berkas gambar soal dan opsi dari disk sebelum butir soal dihapus."""
+    for img in (
+        question.question_image,
+        question.image_a,
+        question.image_b,
+        question.image_c,
+        question.image_d,
+        question.image_e,
+    ):
+        if img:
+            try:
+                img.delete(save=False)
+            except Exception:
+                pass
+
+
 @method_decorator(teacher_required, name='dispatch')
 class QuestionDeleteView(View):
     """
@@ -694,22 +720,7 @@ class QuestionDeleteView(View):
         if block_reason:
             return _refuse(block_reason)
 
-        # Cleanup image files from disk
-        images = [
-            question.question_image,
-            question.image_a,
-            question.image_b,
-            question.image_c,
-            question.image_d,
-            question.image_e,
-        ]
-        for img in images:
-            if img:
-                try:
-                    img.delete(save=False)
-                except Exception:
-                    pass
-
+        _cleanup_question_images(question)
         question.delete()
 
         if request.headers.get('HX-Request') or request.POST.get('is_htmx'):
@@ -723,6 +734,79 @@ class QuestionDeleteView(View):
 
     def delete(self, request, pk, *args, **kwargs):
         return self.post(request, pk, *args, **kwargs)
+
+
+@method_decorator(teacher_required, name='dispatch')
+class QuestionBulkDeleteView(View):
+    """Hapus massal butir soal yang dipilih dengan validasi hak milik dan cek keterpakai di paket ujian."""
+
+    def post(self, request, *args, **kwargs):
+        import uuid as _uuid
+
+        is_htmx = bool(request.headers.get('HX-Request') or request.POST.get('is_htmx'))
+        raw_ids = request.POST.getlist('question_ids')
+        valid_ids = []
+        for raw_id in raw_ids:
+            try:
+                valid_ids.append(_uuid.UUID(str(raw_id).strip()))
+            except (ValueError, TypeError, AttributeError):
+                continue
+
+        if not valid_ids:
+            if is_htmx:
+                return _refuse("Pilih minimal satu butir soal untuk dihapus.", status=400)
+            messages.warning(request, "Pilih minimal satu butir soal untuk dihapus.")
+            return redirect('questions:bank_soal')
+
+        user = request.user
+        is_staff_admin = (
+            user.is_superuser or
+            getattr(user, 'is_admin', False) or
+            user.role in [Role.ADMIN, Role.PLATFORM_ADMIN, Role.DATA_ADMIN, Role.KURIKULUM]
+        )
+
+        qs = Question.objects.filter(pk__in=valid_ids)
+        if not is_staff_admin:
+            teacher = get_current_teacher(user)
+            qs = qs.filter(created_by=teacher) if teacher else qs.filter(created_by__user=user)
+
+        matched = list(qs)
+        if not matched:
+            if is_htmx:
+                return _refuse("Soal yang dipilih tidak ditemukan atau bukan milik Anda.", status=403)
+            messages.error(request, "Soal yang dipilih tidak ditemukan atau bukan milik Anda.")
+            return redirect('questions:bank_soal')
+
+        deleted_count = 0
+        skipped_used = 0
+        for question in matched:
+            if question.delete_block_reason():
+                skipped_used += 1
+                continue
+            _cleanup_question_images(question)
+            question.delete()
+            deleted_count += 1
+
+        if deleted_count == 0 and skipped_used > 0:
+            msg = f"{skipped_used} soal yang dipilih tidak dapat dihapus karena sedang dipakai di paket ujian."
+            if is_htmx:
+                return _refuse(msg)
+            messages.warning(request, msg)
+            return redirect('questions:bank_soal')
+
+        if skipped_used > 0:
+            toast_msg = f"{deleted_count} butir soal berhasil dihapus ({skipped_used} dilewati karena sedang dipakai di paket ujian)."
+        else:
+            toast_msg = f"{deleted_count} butir soal berhasil dihapus."
+
+        if is_htmx:
+            response = _render_question_list_partial(request, toast_message=toast_msg)
+            response['HX-Trigger'] = json.dumps({'questionDeleted': True})
+            response['HX-Trigger-After-Settle'] = json.dumps({'closeModal': True})
+            return response
+
+        messages.success(request, toast_msg)
+        return redirect('questions:bank_soal')
 
 
 @method_decorator(teacher_required, name='dispatch')

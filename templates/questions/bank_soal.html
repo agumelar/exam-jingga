@@ -417,6 +417,51 @@ window.questionModalData = function(initial) {
     }
   };
 };
+
+window.questionBulkSelect = function() {
+  return {
+    selectableIds: [],
+    selectedIds: [],
+    confirmOpen: false,
+    isDeleting: false,
+
+    init: function() {
+      var boxes = this.$el.querySelectorAll('input[data-question-checkbox]');
+      this.selectableIds = Array.prototype.map.call(boxes, function(cb) {
+        return cb.value;
+      });
+    },
+
+    get allSelected() {
+      return this.selectableIds.length > 0 && this.selectedIds.length === this.selectableIds.length;
+    },
+
+    get someSelected() {
+      return this.selectedIds.length > 0 && this.selectedIds.length < this.selectableIds.length;
+    },
+
+    toggleOne: function(id, checked) {
+      if (checked) {
+        if (this.selectedIds.indexOf(id) === -1) {
+          this.selectedIds.push(id);
+        }
+      } else {
+        this.selectedIds = this.selectedIds.filter(function(item) {
+          return item !== id;
+        });
+      }
+    },
+
+    toggleAll: function(checked) {
+      this.selectedIds = checked ? this.selectableIds.slice() : [];
+    },
+
+    clearSelection: function() {
+      this.selectedIds = [];
+      this.confirmOpen = false;
+    }
+  };
+};
 </script>
 
 <div 
