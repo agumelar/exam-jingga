@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
-from django.db.models import Q, Avg, Max, Min, Count
+from django.db.models import Q, Avg, Max, Min, Count, Case, When, IntegerField
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, HttpResponseNotModified, JsonResponse, HttpResponseForbidden
 from django.shortcuts import render, redirect, get_object_or_404
@@ -474,15 +474,52 @@ def session_force_submit_action(request, session_id):
 # 2. EXAM RESULTS & RECAPITULATION
 # ==============================================================================
 
+def _annotated_results_exams(user):
+    """Daftar seluruh paket ujian yang boleh dilihat beserta jumlah siswa selesai & rata-rata nilai."""
+    qs = (
+        exams_visible_to(user)
+        .select_related('subject', 'teacher')
+        .prefetch_related('schedules__class_room')
+        .annotate(
+            finished_count=Count(
+                'schedules__exam_sessions',
+                filter=Q(schedules__exam_sessions__status='finished'),
+                distinct=True,
+            ),
+            avg_score=Avg(
+                'schedules__exam_sessions__score',
+                filter=Q(schedules__exam_sessions__status='finished'),
+            ),
+            has_results=Case(
+                When(finished_count__gt=0, then=1),
+                default=0,
+                output_field=IntegerField(),
+            ),
+        )
+        .order_by('-has_results', '-created_at')
+    )
+    exams = list(qs)
+    for ex in exams:
+        class_names = sorted({
+            sch.class_room.name
+            for sch in ex.schedules.all()
+            if sch.class_room_id and sch.class_room
+        })
+        if len(class_names) > 3:
+            ex.class_summary = f"{', '.join(class_names[:3])} +{len(class_names) - 3}"
+        elif class_names:
+            ex.class_summary = ', '.join(class_names)
+        else:
+            ex.class_summary = f"Kelas {ex.level}" if ex.level else 'Semua Kelas'
+    return exams
+
+
 class ExamResultsListView(View):
-    """Halaman daftar ujian untuk memilih hasil rekapitulasi nilai."""
+    """Halaman indeks hasil ujian agar admin/guru mudah memilih paket (terutama yang sudah ada nilai)."""
     def get(self, request):
         if not is_staff_or_admin(request.user):
             return redirect('accounts:login')
 
-        exams = exams_visible_to(request.user).select_related('subject', 'teacher').prefetch_related('schedules').order_by('-created_at')
-
-        # If there are exams, redirect to the first one or display selector
         selected_exam_id = request.GET.get('exam_id')
         if selected_exam_id:
             try:
@@ -490,17 +527,47 @@ class ExamResultsListView(View):
             except ValueError:
                 raise Http404
 
-        if exams.exists():
-            first_exam = exams.first()
-            return redirect('reports:exam_results_detail', exam_id=first_exam.id)
+        all_exams = _annotated_results_exams(request.user)
+        total_exams_count = len(all_exams)
+        with_results_count = sum(1 for e in all_exams if e.finished_count > 0)
+
+        search_query = request.GET.get('q', '').strip()
+        level_filter = request.GET.get('level', '').strip()
+        scope = request.GET.get('scope', '').strip().lower()
+        if scope not in ('with_results', 'all'):
+            scope = 'with_results' if with_results_count > 0 else 'all'
+
+        filtered = all_exams
+        if scope == 'with_results':
+            filtered = [e for e in filtered if e.finished_count > 0]
+        if level_filter.isdigit():
+            lvl_int = int(level_filter)
+            filtered = [e for e in filtered if e.level == lvl_int]
+        if search_query:
+            needle = search_query.lower()
+            filtered = [
+                e for e in filtered
+                if (
+                    needle in (e.title or '').lower()
+                    or needle in (e.subject.name if e.subject else '').lower()
+                    or needle in (e.teacher.full_name if e.teacher else '').lower()
+                    or needle in (e.class_summary or '').lower()
+                )
+            ]
 
         context = {
             'active_menu': 'hasil_ujian',
-            'page_title': 'Hasil Ujian',
-            'page_subtitle': 'Rekapitulasi Nilai & Analisis Butir Soal',
-            'exams': exams,
+            'page_title': 'Rekapitulasi Hasil Ujian',
+            'page_subtitle': 'Daftar Paket Ujian & Capaian Nilai Siswa',
+            'exams': filtered,
+            'total_exams_count': total_exams_count,
+            'with_results_count': with_results_count,
+            'selected_scope': scope,
+            'selected_level': level_filter,
+            'search_query': search_query,
+            'levels': [10, 11, 12],
         }
-        return render(request, 'reports/exam_results.html', context)
+        return render(request, 'reports/exam_results_list.html', context)
 
 
 class ExamResultsView(View):
@@ -524,6 +591,9 @@ class ExamResultsView(View):
         # Filters
         class_filter = request.GET.get('class_name', 'Semua Kelas')
         search_query = request.GET.get('q', '').strip()
+        status_filter = request.GET.get('status', 'all').strip().lower()
+        if status_filter not in ('all', 'finished', 'active', 'locked', 'not_started'):
+            status_filter = 'all'
 
         if class_filter and class_filter != 'Semua Kelas':
             students_qs = students_qs.filter(class_room__name=class_filter)
@@ -559,6 +629,7 @@ class ExamResultsView(View):
             wrong_cnt = max(0, answered_cnt - correct_cnt)
             blank_cnt = max(0, (session.total_n if session else 0) - answered_cnt)
 
+            status_key = session.status if session else 'not_started'
             status_label = 'Belum Mulai'
             status_badge = 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-400'
             if session:
@@ -583,6 +654,7 @@ class ExamResultsView(View):
                 'correct_count': correct_cnt,
                 'wrong_count': wrong_cnt,
                 'blank_count': blank_cnt,
+                'status_key': status_key,
                 'status_label': status_label,
                 'status_badge': status_badge,
                 'is_passed': score >= kkm and is_finished,
@@ -594,6 +666,9 @@ class ExamResultsView(View):
         lowest_score = min(scores_list) if scores_list else 0.0
         passed_count = sum(1 for p in participants_data if p['is_passed'])
         pass_rate = round((passed_count / completed_count) * 100, 1) if completed_count > 0 else 0.0
+
+        if status_filter != 'all':
+            participants_data = [p for p in participants_data if p['status_key'] == status_filter]
 
         stats = {
             'avg': avg_score,
@@ -621,9 +696,10 @@ class ExamResultsView(View):
             'total_finished': analysis['total_finished'],
             'available_classes': available_classes,
             'selected_class': class_filter,
+            'selected_status': status_filter,
             'search_query': search_query,
             'active_tab': request.GET.get('tab', 'rekap'),
-            'all_exams': exams_visible_to(request.user).select_related('subject').order_by('-created_at')[:20],
+            'all_exams': _annotated_results_exams(request.user),
         }
         return render(request, 'reports/exam_results.html', context)
 

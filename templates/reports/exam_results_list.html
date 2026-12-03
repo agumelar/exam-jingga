@@ -1,0 +1,150 @@
+{% extends 'layouts/app.html' %}
+{% load static %}
+
+{% block page_header %}
+<div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+  <div>
+    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-white">
+      Rekapitulasi Hasil Ujian
+    </h2>
+    <p class="text-emerald-600 dark:text-emerald-500 font-semibold text-xs mt-1">
+      Pilih paket ujian untuk melihat rekap nilai siswa, analisis butir soal, dan ekspor Excel
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+    <span class="px-3.5 py-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/50">
+      {{ with_results_count }} paket sudah ada nilai
+    </span>
+    <span class="px-3.5 py-2 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700">
+      {{ total_exams_count }} total paket
+    </span>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Filter & Search Bar -->
+  <form method="get" class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+    <div class="relative flex-1">
+      <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-stone-400 pointer-events-none"></i>
+      <input
+        type="text"
+        name="q"
+        value="{{ search_query }}"
+        placeholder="Cari judul paket, mata pelajaran, kelas, atau guru..."
+        class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500"
+      />
+    </div>
+
+    <div class="grid grid-cols-2 sm:flex items-center gap-3">
+      <select
+        name="level"
+        onchange="this.form.submit()"
+        class="bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+      >
+        <option value="">Semua Tingkat</option>
+        {% for lvl in levels %}
+          <option value="{{ lvl }}" {% if selected_level == lvl|stringformat:"s" %}selected{% endif %}>Kelas {{ lvl }}</option>
+        {% endfor %}
+      </select>
+
+      <select
+        name="scope"
+        onchange="this.form.submit()"
+        class="bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+      >
+        <option value="with_results" {% if selected_scope == 'with_results' %}selected{% endif %}>Sudah Ada Nilai ({{ with_results_count }})</option>
+        <option value="all" {% if selected_scope == 'all' %}selected{% endif %}>Semua Paket ({{ total_exams_count }})</option>
+      </select>
+
+      <button
+        type="submit"
+        class="col-span-2 sm:col-span-1 px-4 py-2.5 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition cursor-pointer"
+      >
+        Cari
+      </button>
+    </div>
+  </form>
+
+  <!-- Exam Results Directory -->
+  {% if exams %}
+    <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+      <div class="divide-y divide-stone-100 dark:divide-stone-800">
+        {% for ex in exams %}
+          <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
+            <div class="space-y-1.5 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
+                  {{ ex.exam_type }}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                  Kelas {{ ex.level|default:'Semua' }}
+                </span>
+                {% if ex.finished_count > 0 %}
+                  <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                    {{ ex.finished_count }} siswa selesai
+                  </span>
+                {% else %}
+                  <span class="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400">
+                    Belum ada nilai
+                  </span>
+                {% endif %}
+                {% if ex.avg_score != None %}
+                  <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300">
+                    Rata-rata {{ ex.avg_score|floatformat:1 }}
+                  </span>
+                {% endif %}
+              </div>
+
+              <h3 class="text-sm sm:text-base font-bold text-stone-900 dark:text-white truncate">
+                {{ ex.subject.name|default:'Umum' }} &mdash; {{ ex.title }}
+              </h3>
+
+              <p class="text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="font-medium text-stone-700 dark:text-stone-300">{{ ex.class_summary }}</span>
+                {% if ex.teacher %}
+                  <span>&bull; {{ ex.teacher.full_name }}</span>
+                {% endif %}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <a
+                href="{% url 'reports:exam_results_detail' ex.id %}"
+                class="px-4 py-2.5 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm shadow-orange-600/20 flex items-center gap-1.5 transition"
+              >
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                <span>Lihat Rekap</span>
+              </a>
+              <a
+                href="{% url 'reports:exam_results_export' ex.id %}"
+                class="px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/50 text-xs font-semibold flex items-center gap-1.5 transition"
+                title="Unduh Rekap Excel"
+              >
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Excel</span>
+              </a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 p-12 text-center">
+      <div class="w-16 h-16 bg-stone-100 dark:bg-stone-800 text-stone-400 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="award" class="w-8 h-8"></i>
+      </div>
+      <h4 class="text-base font-bold text-stone-800 dark:text-stone-200 mb-1">Tidak Ada Paket Ujian</h4>
+      <p class="text-xs text-stone-500 dark:text-stone-400">
+        {% if selected_scope == 'with_results' and total_exams_count > 0 %}
+          Belum ada paket yang cocok di filter "Sudah Ada Nilai". Coba ubah ke "Semua Paket".
+        {% else %}
+          Belum ada data paket ujian yang sesuai dengan filter Anda.
+        {% endif %}
+      </p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
