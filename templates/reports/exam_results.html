@@ -184,48 +184,93 @@
         <!-- Rekap Table -->
         <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table id="rekap-results-table" data-sortable-table data-renumber="true" class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-stone-50 dark:bg-stone-950/60 border-b border-stone-200/80 dark:border-stone-800 text-xs font-semibold text-stone-400">
-                  <th class="py-4 px-5 w-14">No</th>
-                  <th class="py-4 px-5 w-32">NIS</th>
-                  <th class="py-4 px-5">Nama Lengkap Siswa</th>
-                  <th class="py-4 px-5 w-32">Kelas</th>
-                  <th class="py-4 px-5 w-32 text-center">Status</th>
-                  <th class="py-4 px-5 w-24 text-center">Benar</th>
-                  <th class="py-4 px-5 w-24 text-center">Salah</th>
-                  <th class="py-4 px-5 w-24 text-center">Kosong</th>
-                  <th class="py-4 px-5 w-32 text-right">Nilai Akhir</th>
-                  <th class="py-4 px-5 w-36 text-center">Status KKM</th>
+                <tr class="bg-stone-50 dark:bg-stone-950/60 border-b border-stone-200/80 dark:border-stone-800 text-xs font-semibold text-stone-500 dark:text-stone-400">
+                  <th scope="col" class="py-4 px-5 w-14">No</th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-32">
+                    <button type="button" data-sort-trigger data-sort-col="1" data-sort-type="text" data-sort-default="asc" class="inline-flex items-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>NIS</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4">
+                    <button type="button" data-sort-trigger data-sort-col="2" data-sort-type="text" data-sort-default="asc" class="inline-flex items-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Nama Lengkap Siswa</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-32">
+                    <button type="button" data-sort-trigger data-sort-col="3" data-sort-type="text" data-sort-default="asc" class="inline-flex items-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Kelas</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-32 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="4" data-sort-type="number" data-sort-default="asc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Status</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-24 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="5" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Benar</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-24 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="6" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Salah</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-24 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="7" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Kosong</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-32 text-right">
+                    <button type="button" data-sort-trigger data-sort-col="8" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-end gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Nilai Akhir</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-36 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="9" data-sort-type="number" data-sort-default="asc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Status KKM</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
                 {% for p in participants %}
-                  <tr class="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                    <td class="py-4 px-5 text-xs font-medium text-stone-400">{{ forloop.counter }}</td>
-                    <td class="py-4 px-5 text-xs font-mono font-medium text-stone-600 dark:text-stone-300">{{ p.nis }}</td>
-                    <td class="py-4 px-5">
+                  <tr data-sort-row data-initial-index="{{ forloop.counter0 }}" class="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
+                    <td data-row-number class="py-4 px-5 text-xs font-medium text-stone-400">{{ forloop.counter }}</td>
+                    <td data-sort-value="{{ p.nis }}" class="py-4 px-5 text-xs font-mono font-medium text-stone-600 dark:text-stone-300">{{ p.nis }}</td>
+                    <td data-sort-value="{{ p.full_name }}" class="py-4 px-5">
                       <p class="text-sm font-semibold text-stone-900 dark:text-white">{{ p.full_name }}</p>
                     </td>
-                    <td class="py-4 px-5 text-xs font-medium text-stone-700 dark:text-stone-300">{{ p.class_name }}</td>
-                    <td class="py-4 px-5 text-center">
+                    <td data-sort-value="{{ p.class_name }}" class="py-4 px-5 text-xs font-medium text-stone-700 dark:text-stone-300">{{ p.class_name }}</td>
+                    <td data-sort-value="{% if p.status_label == 'Selesai' %}1{% elif p.status_label == 'Mengerjakan' %}2{% elif p.status_label == 'Terkunci' %}3{% else %}4{% endif %}" class="py-4 px-5 text-center">
                       <span class="px-3 py-1 rounded-xl text-xs font-medium {{ p.status_badge }}">
                         {{ p.status_label }}
                       </span>
                     </td>
-                    <td class="py-4 px-5 text-center font-medium text-emerald-600 text-sm">
+                    <td {% if p.is_finished %}data-sort-value="{{ p.correct_count }}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-center font-medium text-emerald-600 text-sm">
                       {% if p.is_finished %}{{ p.correct_count }}{% else %}-{% endif %}
                     </td>
-                    <td class="py-4 px-5 text-center font-medium text-red-500 text-sm">
+                    <td {% if p.is_finished %}data-sort-value="{{ p.wrong_count }}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-center font-medium text-red-500 text-sm">
                       {% if p.is_finished %}{{ p.wrong_count }}{% else %}-{% endif %}
                     </td>
-                    <td class="py-4 px-5 text-center font-medium text-stone-600 dark:text-stone-300 text-sm">
+                    <td {% if p.is_finished %}data-sort-value="{{ p.blank_count }}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-center font-medium text-stone-600 dark:text-stone-300 text-sm">
                       {% if p.is_finished %}{{ p.blank_count }}{% else %}-{% endif %}
                     </td>
-                    <td class="py-4 px-5 text-right font-bold text-xl text-stone-900 dark:text-white">
+                    <td {% if p.is_finished %}data-sort-value="{{ p.score }}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-right font-bold text-xl text-stone-900 dark:text-white">
                       {% if p.is_finished %}{{ p.score }}{% else %}-{% endif %}
                     </td>
-                    <td class="py-4 px-5 text-center">
+                    <td {% if p.is_finished %}data-sort-value="{% if p.is_passed %}1{% else %}2{% endif %}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-center">
                       {% if p.is_finished %}
                         {% if p.is_passed %}
                           <span class="px-3 py-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 rounded-xl font-semibold text-xs" data-status="TUNTAS">
@@ -245,7 +290,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="9" class="py-12 text-center text-stone-400 italic">
+                    <td colspan="10" class="py-12 text-center text-stone-400 italic">
                       Tidak ada data siswa ditemukan untuk kriteria filter ini.
                     </td>
                   </tr>
@@ -278,24 +323,54 @@
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[850px]">
+            <table id="analysis-results-table" data-sortable-table class="w-full text-left border-collapse min-w-[850px]">
               <thead>
-                <tr class="bg-stone-50 dark:bg-stone-950/60 border-b border-stone-200/80 dark:border-stone-800 text-xs font-semibold text-stone-400 text-center">
-                  <th class="py-4 px-5 text-left w-14">No</th>
-                  <th class="py-4 px-5 text-left">Pertanyaan & Sebaran Jawaban Siswa</th>
-                  <th class="py-4 px-4 w-24">Kunci</th>
-                  <th class="py-4 px-4 w-20">Benar</th>
-                  <th class="py-4 px-4 w-20">Salah</th>
-                  <th class="py-4 px-4 w-20">Kosong</th>
-                  <th class="py-4 px-5 w-32 text-center">Ketuntasan (%)</th>
-                  <th class="py-4 px-5 w-32 text-center">Tingkat Kesukaran</th>
-                  <th class="py-4 px-5 w-32 text-center">Daya Pembeda</th>
+                <tr class="bg-stone-50 dark:bg-stone-950/60 border-b border-stone-200/80 dark:border-stone-800 text-xs font-semibold text-stone-500 dark:text-stone-400 text-center">
+                  <th scope="col" aria-sort="none" class="py-3 px-4 text-left w-16">
+                    <button type="button" data-sort-trigger data-sort-col="0" data-sort-type="number" data-sort-default="asc" class="inline-flex items-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>No</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-4 px-5 text-left">Pertanyaan & Sebaran Jawaban Siswa</th>
+                  <th scope="col" class="py-4 px-4 w-24">Kunci</th>
+                  <th scope="col" aria-sort="none" class="py-3 px-3 w-20">
+                    <button type="button" data-sort-trigger data-sort-col="3" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Benar</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-3 w-20">
+                    <button type="button" data-sort-trigger data-sort-col="4" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Salah</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-3 w-20">
+                    <button type="button" data-sort-trigger data-sort-col="5" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Kosong</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-32 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="6" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Ketuntasan (%)</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-4 px-5 w-32 text-center">Tingkat Kesukaran</th>
+                  <th scope="col" aria-sort="none" class="py-3 px-4 w-32 text-center">
+                    <button type="button" data-sort-trigger data-sort-col="8" data-sort-type="number" data-sort-default="desc" class="inline-flex items-center justify-center gap-1.5 py-1 px-1 rounded-lg hover:text-stone-900 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600 transition-colors cursor-pointer select-none">
+                      <span>Daya Pembeda</span>
+                      <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
                 {% for item in analysis %}
-                  <tr class="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                    <td class="py-4 px-5 text-sm font-semibold text-stone-400">{{ item.no }}</td>
+                  <tr data-sort-row data-initial-index="{{ forloop.counter0 }}" class="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
+                    <td data-sort-value="{{ item.no }}" class="py-4 px-5 text-sm font-semibold text-stone-400">{{ item.no }}</td>
                     <td class="py-4 px-5">
                       <p class="text-xs font-normal text-stone-800 dark:text-stone-200 mb-3 line-clamp-2 leading-relaxed">
                         {{ item.question_text }}
@@ -328,10 +403,10 @@
                         {{ item.correct_answer }}
                       </span>
                     </td>
-                    <td class="py-4 px-4 text-center font-semibold text-emerald-600 text-base">{{ item.correct }}</td>
-                    <td class="py-4 px-4 text-center font-semibold text-red-500 text-base">{{ item.wrong }}</td>
-                    <td class="py-4 px-4 text-center font-semibold text-stone-400 text-base">{{ item.blank }}</td>
-                    <td class="py-4 px-5 text-center font-bold text-lg {% if item.correct_percentage >= stats.kkm %}text-emerald-700 dark:text-emerald-400{% else %}text-orange-700 dark:text-orange-400{% endif %}">
+                    <td data-sort-value="{{ item.correct }}" class="py-4 px-4 text-center font-semibold text-emerald-600 text-base">{{ item.correct }}</td>
+                    <td data-sort-value="{{ item.wrong }}" class="py-4 px-4 text-center font-semibold text-red-500 text-base">{{ item.wrong }}</td>
+                    <td data-sort-value="{{ item.blank }}" class="py-4 px-4 text-center font-semibold text-stone-400 text-base">{{ item.blank }}</td>
+                    <td data-sort-value="{{ item.correct_percentage }}" class="py-4 px-5 text-center font-bold text-lg {% if item.correct_percentage >= stats.kkm %}text-emerald-700 dark:text-emerald-400{% else %}text-orange-700 dark:text-orange-400{% endif %}">
                       {{ item.correct_percentage }}%
                     </td>
                     <td class="py-4 px-5 text-center">
@@ -339,7 +414,7 @@
                         {{ item.difficulty_level }}
                       </span>
                     </td>
-                    <td class="py-4 px-5 text-center text-sm">
+                    <td {% if item.discrimination == '-' or item.discrimination == None %}data-sort-empty="1"{% else %}data-sort-value="{{ item.discrimination }}"{% endif %} class="py-4 px-5 text-center text-sm">
                       <span class="font-semibold text-stone-900 dark:text-white">{{ item.discrimination }}</span>
                       <span class="block text-xs text-stone-600 dark:text-stone-400">{{ item.discrimination_label }}</span>
                     </td>
@@ -369,4 +444,104 @@
   {% endif %}
 
 </div>
+
+<script>
+(function () {
+  const collator = new Intl.Collator('id', { numeric: true, sensitivity: 'base' });
+
+  function updateHeaderState(table, activeCol, dir) {
+    table.querySelectorAll('thead th[aria-sort]').forEach(function (th) {
+      const btn = th.querySelector('[data-sort-trigger]');
+      if (!btn) return;
+      const isActive = Number(btn.dataset.sortCol) === activeCol;
+      th.setAttribute('aria-sort', isActive ? (dir === 'asc' ? 'ascending' : 'descending') : 'none');
+      btn.classList.toggle('text-orange-600', isActive);
+      btn.classList.toggle('dark:text-orange-400', isActive);
+
+      const ascPath = btn.querySelector('[data-arrow="asc"]');
+      const descPath = btn.querySelector('[data-arrow="desc"]');
+      if (ascPath && descPath) {
+        ascPath.style.opacity = isActive ? (dir === 'asc' ? '1' : '0.25') : '0.55';
+        descPath.style.opacity = isActive ? (dir === 'desc' ? '1' : '0.25') : '0.55';
+      }
+      const iconWrap = btn.querySelector('[data-sort-icon]');
+      if (iconWrap) {
+        iconWrap.classList.toggle('text-orange-600', isActive);
+        iconWrap.classList.toggle('dark:text-orange-400', isActive);
+        iconWrap.classList.toggle('text-stone-300', !isActive);
+        iconWrap.classList.toggle('dark:text-stone-600', !isActive);
+      }
+    });
+  }
+
+  function sortTable(table, colIdx, sortType, dir) {
+    const tbody = table.tBodies[0];
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr[data-sort-row]'));
+    if (rows.length <= 1) return;
+
+    const factor = dir === 'asc' ? 1 : -1;
+    rows.sort(function (rowA, rowB) {
+      const cellA = rowA.cells[colIdx];
+      const cellB = rowB.cells[colIdx];
+      const emptyA = !cellA || cellA.dataset.sortEmpty === '1';
+      const emptyB = !cellB || cellB.dataset.sortEmpty === '1';
+
+      if (emptyA && emptyB) {
+        return Number(rowA.dataset.initialIndex || 0) - Number(rowB.dataset.initialIndex || 0);
+      }
+      if (emptyA) return 1;
+      if (emptyB) return -1;
+
+      const rawA = (cellA.dataset.sortValue ?? cellA.textContent ?? '').trim();
+      const rawB = (cellB.dataset.sortValue ?? cellB.textContent ?? '').trim();
+
+      let cmp = 0;
+      if (sortType === 'number') {
+        const numA = Number(rawA.replace(',', '.'));
+        const numB = Number(rawB.replace(',', '.'));
+        const validA = Number.isFinite(numA);
+        const validB = Number.isFinite(numB);
+        if (!validA && !validB) cmp = 0;
+        else if (!validA) return 1;
+        else if (!validB) return -1;
+        else cmp = (numA - numB) * factor;
+      } else {
+        cmp = collator.compare(rawA, rawB) * factor;
+      }
+
+      if (cmp !== 0) return cmp;
+      return Number(rowA.dataset.initialIndex || 0) - Number(rowB.dataset.initialIndex || 0);
+    });
+
+    const frag = document.createDocumentFragment();
+    const shouldRenumber = table.dataset.renumber === 'true';
+    rows.forEach(function (row, idx) {
+      if (shouldRenumber) {
+        const numCell = row.querySelector('[data-row-number]');
+        if (numCell) numCell.textContent = String(idx + 1);
+      }
+      frag.appendChild(row);
+    });
+    tbody.appendChild(frag);
+    updateHeaderState(table, colIdx, dir);
+  }
+
+  document.querySelectorAll('table[data-sortable-table]').forEach(function (table) {
+    table.querySelectorAll('thead [data-sort-trigger]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const colIdx = Number(btn.dataset.sortCol);
+        const sortType = btn.dataset.sortType || 'text';
+        const defaultDir = btn.dataset.sortDefault || 'asc';
+        const th = btn.closest('th');
+        const current = th ? th.getAttribute('aria-sort') : 'none';
+        let nextDir = defaultDir;
+        if (current === 'ascending') nextDir = 'desc';
+        else if (current === 'descending') nextDir = 'asc';
+        sortTable(table, colIdx, sortType, nextDir);
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}
