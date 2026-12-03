@@ -41,7 +41,7 @@ from apps.accounts.policy import (
     teacher_of,
 )
 from apps.reports.session_actions import SessionActionError, perform_session_action
-from apps.exam_engine.eligibility import expected_students_for_exam
+from apps.exam_engine.eligibility import expected_class_ids_for_exam, expected_students_for_exam
 from apps.reports.utils import LogisticsCapacityError, place_unassigned_students
 from apps.reports.monitoring_overview import invalidate_overview, today_overview
 from apps.core.uploads import validated_image_extension
@@ -479,7 +479,7 @@ def _annotated_results_exams(user):
     qs = (
         exams_visible_to(user)
         .select_related('subject', 'teacher')
-        .prefetch_related('schedules__class_room')
+        .prefetch_related('schedules__teacher')
         .annotate(
             finished_count=Count(
                 'schedules__exam_sessions',
@@ -499,18 +499,19 @@ def _annotated_results_exams(user):
         .order_by('-has_results', '-created_at')
     )
     exams = list(qs)
+    # Paket PAS dibuat Kurikulum (exam.teacher) dan jadwalnya per jenjang tanpa kelas, jadi label diambil dari
+    # guru di jadwal dan kelas sasaran paket, agar paket satu mapel-jenjang bisa dibedakan.
+    class_names = dict(ClassRoom.objects.values_list('id', 'name'))
     for ex in exams:
-        class_names = sorted({
-            sch.class_room.name
-            for sch in ex.schedules.all()
-            if sch.class_room_id and sch.class_room
-        })
-        if len(class_names) > 3:
-            ex.class_summary = f"{', '.join(class_names[:3])} +{len(class_names) - 3}"
-        elif class_names:
-            ex.class_summary = ', '.join(class_names)
+        names = sorted(class_names[c] for c in expected_class_ids_for_exam(ex) if c in class_names)
+        if len(names) > 3:
+            ex.class_summary = f"{', '.join(names[:3])} +{len(names) - 3}"
+        elif names:
+            ex.class_summary = ', '.join(names)
         else:
             ex.class_summary = f"Kelas {ex.level}" if ex.level else 'Semua Kelas'
+        teachers = sorted({sch.teacher.full_name for sch in ex.schedules.all() if sch.teacher_id})
+        ex.teacher_names = ', '.join(teachers) or (ex.teacher.full_name if ex.teacher else '')
     return exams
 
 
@@ -550,7 +551,7 @@ class ExamResultsListView(View):
                 if (
                     needle in (e.title or '').lower()
                     or needle in (e.subject.name if e.subject else '').lower()
-                    or needle in (e.teacher.full_name if e.teacher else '').lower()
+                    or needle in (e.teacher_names or '').lower()
                     or needle in (e.class_summary or '').lower()
                 )
             ]

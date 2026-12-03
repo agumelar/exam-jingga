@@ -156,3 +156,44 @@ def test_results_detail_status_filter_and_teacher_scoping(client, results_env):
     r_teacher = client.get(reverse('reports:exam_results_list'), {'scope': 'all'})
     assert r_teacher.status_code == 200
     assert all(e.teacher.user_id == results_env['u_t1'].id for e in r_teacher.context['exams'])
+
+
+@pytest.fixture
+def joint_pas(db):
+    """Seperti produksi: PAS satu jenjang dibuat Kurikulum, dipecah per kelompok guru, jadwal tanpa kelas."""
+    subj = Subject.objects.create(name='Bahasa Inggris')
+    kurikulum_user = User.objects.create_user(username='kurikulum_res', password='x', role=Role.ADMIN)
+    creator = Teacher.objects.create(user=kurikulum_user, full_name='Kurikulum Jingga', role_level='guru')
+    teachers, packages = {}, []
+    for name in ('Dzul', 'Iman'):
+        user = User.objects.create_user(username=f'guru_{name.lower()}', password='x', role=Role.GURU)
+        teachers[name] = Teacher.objects.create(user=user, full_name=f'Guru {name}', role_level='guru')
+    now = timezone.now()
+    for name, classes in (('Dzul', ['12 RPL-1', '12 RPL-2']), ('Iman', ['12 TSM-1'])):
+        for c in classes:
+            cls = ClassRoom.objects.create(name=c, level=12)
+            TeacherAssignment.objects.create(teacher=teachers[name], subject=subj, class_room=cls)
+        exam = Exam.objects.create(teacher=creator, subject=subj, title='Penilaian Akhir Semester', exam_type='PAS',
+                                   level=12, status='validated')
+        Schedule.objects.create(exam=exam, class_room=None, teacher=teachers[name], start_time=now,
+                                end_time=now + timedelta(hours=1))
+        packages.append(exam)
+    return {'admin': kurikulum_user, 'packages': packages}
+
+
+@pytest.mark.django_db
+def test_joint_packages_are_labelled_by_their_teachers_and_classes_not_the_creator(client, joint_pas):
+    client.force_login(joint_pas['admin'])
+    resp = client.get(reverse('reports:exam_results_list'), {'scope': 'all'})
+    html = resp.content.decode('utf-8')
+    labels = {e.id: (e.teacher_names, e.class_summary) for e in resp.context['exams']}
+    dzul, iman = joint_pas['packages']
+    assert labels[dzul.id] == ('Guru Dzul', '12 RPL-1, 12 RPL-2')
+    assert labels[iman.id] == ('Guru Iman', '12 TSM-1')
+    assert 'Guru Dzul' in html and 'Guru Iman' in html and 'Kurikulum Jingga' not in html
+
+    assert [e.id for e in client.get(reverse('reports:exam_results_list'),
+                                    {'scope': 'all', 'q': 'iman'}).context['exams']] == [iman.id]
+
+    detail = client.get(reverse('reports:exam_results_detail', kwargs={'exam_id': dzul.id})).content.decode('utf-8')
+    assert '(12 RPL-1, 12 RPL-2) · Guru Dzul' in detail

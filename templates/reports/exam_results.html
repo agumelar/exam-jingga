@@ -57,7 +57,7 @@
       >
         {% for ex in all_exams %}
           <option value="{{ ex.id }}" {% if exam and ex.id == exam.id %}selected{% endif %}>
-            [{{ ex.exam_type }}] Kls {{ ex.level|default:'-' }} &middot; {{ ex.subject.name|default:ex.title }}{% if ex.class_summary %} ({{ ex.class_summary }}){% endif %} &mdash; {{ ex.finished_count }} selesai
+            [{{ ex.exam_type }}] Kls {{ ex.level|default:'-' }} &middot; {{ ex.subject.name|default:ex.title }}{% if ex.class_summary %} ({{ ex.class_summary }}){% endif %}{% if ex.teacher_names %} · {{ ex.teacher_names }}{% endif %} · {{ ex.finished_count }} selesai
           </option>
         {% empty %}
           <option value="">Belum ada data ujian</option>
