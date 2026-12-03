@@ -5,7 +5,8 @@
 <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
   <div class="flex items-center gap-3">
     <a
-      href="{% url 'schedules:list' %}"
+      href="{% url 'reports:exam_results_list' %}"
+      title="Kembali ke Daftar Hasil Ujian"
       class="p-2.5 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:text-orange-600 transition shadow-xs"
     >
       <i data-lucide="arrow-left" class="w-5 h-5"></i>
@@ -49,14 +50,14 @@
       </div>
     </div>
 
-    <form method="get" class="w-full sm:w-auto flex-1 max-w-md">
+    <form method="get" class="w-full sm:w-auto flex-1 max-w-xl">
       <select
-        onchange="if(this.value) window.location.href='/exam-results/' + this.value + '/';"
+        onchange="if(this.value) window.location.href='/reports/results/' + this.value + '/';"
         class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
       >
         {% for ex in all_exams %}
           <option value="{{ ex.id }}" {% if exam and ex.id == exam.id %}selected{% endif %}>
-            [{{ ex.exam_type }}] {{ ex.title }} - {{ ex.subject.name|default:'Umum' }}
+            [{{ ex.exam_type }}] Kls {{ ex.level|default:'-' }} &middot; {{ ex.subject.name|default:ex.title }}{% if ex.class_summary %} ({{ ex.class_summary }}){% endif %} &mdash; {{ ex.finished_count }} selesai
           </option>
         {% empty %}
           <option value="">Belum ada data ujian</option>
@@ -152,7 +153,7 @@
             />
           </div>
 
-          <div class="w-full sm:w-64">
+          <div class="w-full sm:w-56">
             <select
               name="class_name"
               onchange="this.form.submit()"
@@ -162,6 +163,20 @@
               {% for c in available_classes %}
                 <option value="{{ c }}" {% if selected_class == c %}selected{% endif %}>{{ c }}</option>
               {% endfor %}
+            </select>
+          </div>
+
+          <div class="w-full sm:w-48">
+            <select
+              name="status"
+              onchange="this.form.submit()"
+              class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            >
+              <option value="all" {% if selected_status == 'all' or not selected_status %}selected{% endif %}>Semua Status</option>
+              <option value="finished" {% if selected_status == 'finished' %}selected{% endif %}>Selesai</option>
+              <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Mengerjakan</option>
+              <option value="locked" {% if selected_status == 'locked' %}selected{% endif %}>Terkunci</option>
+              <option value="not_started" {% if selected_status == 'not_started' %}selected{% endif %}>Belum Mulai</option>
             </select>
           </div>
         </form>
