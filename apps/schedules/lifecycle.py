@@ -326,6 +326,11 @@ def _mirror_to_siblings(exam, question, selected):
             continue
         next_number = (sibling.exam_questions.aggregate(m=Max('order_number'))['m'] or 0) + 1
         ExamQuestion.objects.create(exam=sibling, question=question, order_number=next_number)
+        # Tak ada yang menekan Simpan di paket saudara, jadi ajukan di sini seperti submit_questions
+        if is_question_set_complete(sibling):
+            renumber_questions(sibling)
+            sibling.status = resolve_status_after_question_save(sibling.exam_type, True)
+            sibling.save(update_fields=['status', 'updated_at'])
 
 
 def renumber_questions(exam):

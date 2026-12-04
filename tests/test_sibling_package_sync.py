@@ -124,3 +124,28 @@ def test_cards_show_the_real_classes_and_package_number(client, rpl):
     assert '11 RPL-1, 11 RPL-2' in html and '11 RPL-3, 11 RPL-4' in html
     assert 'Paket 1 dari 2' in html and 'Paket 2 dari 2' in html
     assert 'Semua Kelas 11' not in html
+
+
+@pytest.mark.django_db
+def test_sibling_completed_by_the_mirror_is_submitted_for_verification(rpl):
+    # Kasus 4 Des: guru terakhir memilih di paket 1; paket 2 jadi lengkap lewat salinan otomatis tanpa ada yang
+    # menekan Simpan di paket 2, sehingga tombol Verifikasi tidak pernah muncul untuk Kurikulum.
+    t = rpl['t']
+    for i in (1, 2):
+        ExamQuestion.objects.create(exam=rpl['B'], question=_question(rpl['subject'], t['lucky'], i), order_number=i)
+    ExamQuestion.objects.create(exam=rpl['B'], question=_question(rpl['subject'], t['suhendar'], 9), order_number=7)
+    last = _question(rpl['subject'], t['suhendar'], 10)
+    lifecycle.toggle_question(rpl['A'].id, last, _actor(rpl, 'suhendar'))
+
+    rpl['A'].refresh_from_db(); rpl['B'].refresh_from_db()
+    assert rpl['B'].status == 'waiting_validation'
+    assert list(rpl['B'].exam_questions.order_by('order_number').values_list('order_number', flat=True)) == [1, 2, 3, 4]
+    assert rpl['A'].status == 'pending_selection', 'paket 1 belum lengkap (Diman belum memilih)'
+
+
+@pytest.mark.django_db
+def test_incomplete_sibling_stays_in_selection(rpl):
+    q = _question(rpl['subject'], rpl['t']['suhendar'], 1)
+    lifecycle.toggle_question(rpl['A'].id, q, _actor(rpl, 'suhendar'))
+    rpl['B'].refresh_from_db()
+    assert rpl['B'].status == 'pending_selection'
