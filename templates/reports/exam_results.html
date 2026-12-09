@@ -219,9 +219,32 @@
               <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Mengerjakan</option>
               <option value="locked" {% if selected_status == 'locked' %}selected{% endif %}>Terkunci</option>
               <option value="not_started" {% if selected_status == 'not_started' %}selected{% endif %}>Belum Mulai</option>
+              <option value="ended_locked" {% if selected_status == 'ended_locked' %}selected{% endif %}>Terkunci sampai habis</option>
             </select>
           </div>
         </form>
+
+        {% if can_reset %}
+          <!-- Reset nilai untuk susulan: kotak centang di kolom terakhir mengisi formulir ini -->
+          <form id="reset-form" method="post" action="{% url 'reports:exam_results_reset' exam.id %}"
+                x-data="{ picked: 0 }" @reset-picked.window="picked = $event.detail"
+                x-show="picked > 0" style="display: none"
+                onsubmit="return confirm('Reset nilai ' + this.querySelector('[data-picked]').textContent + ' siswa? Nilainya hilang dari rekap sampai siswa mengerjakan susulan. Nilai lama tersimpan di log dan bisa dipulihkan selama siswa belum mulai lagi.');"
+                class="sticky top-2 z-20 bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-red-200 dark:border-red-900/60 shadow-lg flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="next_query" value="{{ request.GET.urlencode }}" />
+            <p class="text-sm font-semibold text-stone-900 dark:text-white"><span data-picked x-text="picked"></span> siswa dipilih untuk di-reset (susulan)</p>
+            {% if not schedule_open %}
+              <p class="text-xs text-amber-800 dark:text-amber-300">Jadwal paket ini sudah lewat. Siswa baru bisa mengerjakan setelah jadwal susulan dibuka.</p>
+            {% endif %}
+            <div class="flex flex-col sm:flex-row gap-3">
+              <label class="sr-only" for="reset-reason">Alasan reset</label>
+              <input id="reset-reason" name="reason" required maxlength="300" placeholder="Alasan, mis. dibiarkan terkunci hingga waktu habis"
+                     class="flex-1 bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-red-500" />
+              <button type="submit" class="px-5 py-2.5 bg-red-700 hover:bg-red-800 text-white rounded-2xl font-semibold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700">Reset untuk susulan</button>
+            </div>
+          </form>
+        {% endif %}
 
         <!-- Rekap Table -->
         <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
@@ -284,6 +307,15 @@
                       <span data-sort-icon class="inline-flex flex-col text-stone-300 dark:text-stone-600" aria-hidden="true"><svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path data-arrow="asc" d="M6 1.5L9.5 5H2.5L6 1.5z"/><path data-arrow="desc" d="M6 10.5L2.5 7h7L6 10.5z"/></svg></span>
                     </button>
                   </th>
+                  {% if can_reset %}
+                    <th scope="col" class="py-3 px-4 w-28 text-center">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" data-pick-all aria-label="Pilih semua siswa yang selesai"
+                               class="w-4 h-4 accent-red-700 cursor-pointer" />
+                        <span>Reset</span>
+                      </label>
+                    </th>
+                  {% endif %}
                 </tr>
               </thead>
               <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
@@ -299,6 +331,15 @@
                       <span class="px-3 py-1 rounded-xl text-xs font-medium {{ p.status_badge }}">
                         {{ p.status_label }}
                       </span>
+                      {% if p.ended_locked %}<span class="block mt-1.5 text-[11px] font-semibold text-red-700 dark:text-red-400">terkunci sampai habis</span>{% endif %}
+                      {% if p.restore_log %}
+                        <form method="post" action="{% url 'reports:exam_results_restore' exam.id p.restore_log.id %}" class="mt-1.5"
+                              onsubmit="return confirm('Pulihkan nilai {{ p.restore_log.previous_score|floatformat:'-1' }} untuk siswa ini? Sesi dan lembar jawaban lamanya dikembalikan.');">
+                          {% csrf_token %}
+                          <input type="hidden" name="next_query" value="{{ request.GET.urlencode }}" />
+                          <button type="submit" class="text-[11px] font-semibold text-orange-700 dark:text-orange-400 underline underline-offset-2 cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-orange-600">Pulihkan nilai {{ p.restore_log.previous_score|floatformat:"-1" }}</button>
+                        </form>
+                      {% endif %}
                     </td>
                     <td {% if p.is_finished %}data-sort-value="{{ p.correct_count }}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-center font-medium text-emerald-600 text-sm">
                       {% if p.is_finished %}{{ p.correct_count }}{% else %}-{% endif %}
@@ -329,10 +370,18 @@
                         <span class="text-xs text-stone-400">-</span>
                       {% endif %}
                     </td>
+                    {% if can_reset %}
+                      <td class="py-4 px-5 text-center">
+                        {% if p.is_finished %}
+                          <input type="checkbox" form="reset-form" name="session_ids" value="{{ p.session.id }}" data-pick
+                                 aria-label="Pilih {{ p.full_name }} untuk di-reset" class="w-4 h-4 accent-red-700 cursor-pointer" />
+                        {% endif %}
+                      </td>
+                    {% endif %}
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="10" class="py-12 text-center text-stone-400 italic">
+                    <td colspan="{% if can_reset %}11{% else %}10{% endif %}" class="py-12 text-center text-stone-400 italic">
                       Tidak ada data siswa ditemukan untuk kriteria filter ini.
                     </td>
                   </tr>
@@ -623,4 +672,21 @@
   });
 })();
 </script>
+{% if can_reset %}
+<script>
+// Kotak centang Reset di Rekap Nilai: hitung yang dipilih untuk bilah reset, dan pilih semua.
+(function () {
+  const boxes = () => Array.from(document.querySelectorAll('input[data-pick]'));
+  const announce = () => window.dispatchEvent(new CustomEvent('reset-picked', { detail: boxes().filter((b) => b.checked).length }));
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('input[data-pick-all]')) {
+      boxes().forEach((b) => { b.checked = e.target.checked; });
+      announce();
+    } else if (e.target.matches('input[data-pick]')) {
+      announce();
+    }
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

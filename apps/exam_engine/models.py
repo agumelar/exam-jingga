@@ -63,6 +63,12 @@ class ExamSession(models.Model):
         blank=True,
         help_text="Heartbeat terakhir dari browser siswa (untuk monitoring koneksi)"
     )
+    # Aturan Kurikulum: ujian yang dibiarkan terkunci sampai waktu habis tetap dinilai, tetapi siswanya wajib
+    # susulan. Tanda ini membuat sesi itu bisa disaring di Rekap Nilai lalu di-reset untuk susulan.
+    ended_locked = models.BooleanField(
+        default=False,
+        help_text="Sesi masih terkunci saat waktu ujian habis lalu dinilai otomatis"
+    )
 
     class Meta:
         db_table = 'exam_sessions'

@@ -54,6 +54,8 @@ class SessionActionLog(models.Model):
         ('unlock', 'Buka Kunci'),
         ('reset', 'Reset Sesi'),
         ('force_submit', 'Paksa Selesai'),
+        ('reset_result', 'Reset Nilai untuk Susulan'),
+        ('restore', 'Pulihkan Nilai'),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -67,6 +69,9 @@ class SessionActionLog(models.Model):
     previous_violation_count = models.IntegerField(default=0)
     previous_score = models.FloatField(default=0.0)
     answers_snapshot = models.JSONField(default=list, blank=True)
+    # Waktu mulai/selesai dan tanda sesi, agar reset nilai bisa dipulihkan persis seperti semula
+    session_snapshot = models.JSONField(default=dict, blank=True)
+    restored_at = models.DateTimeField(null=True, blank=True, help_text="Reset ini sudah dibatalkan (nilai dipulihkan)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

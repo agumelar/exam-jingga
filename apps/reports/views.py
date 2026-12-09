@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, HttpResponseNotModified, JsonResponse, HttpResponseForbidden
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.urls import reverse
 from django.views import View
 from django.views.decorators.http import require_POST
 
@@ -40,7 +41,8 @@ from apps.accounts.policy import (
     schedules_visible_to,
     teacher_of,
 )
-from apps.reports.session_actions import SessionActionError, perform_session_action
+from apps.reports.session_actions import (SessionActionError, perform_session_action, reset_finished_sessions,
+                                          restorable_reset_logs, restore_reset)
 from apps.reports.answer_matrix import CP_MAX, build_answer_matrix
 from apps.reports.question_scope import (QuestionScope, collaborative_authors, own_question_ids, part_scores,
                                          resolve_question_scope)
@@ -606,7 +608,7 @@ class ExamResultsView(View):
         class_filter = request.GET.get('class_name', 'Semua Kelas')
         search_query = request.GET.get('q', '').strip()
         status_filter = request.GET.get('status', 'all').strip().lower()
-        if status_filter not in ('all', 'finished', 'active', 'locked', 'not_started'):
+        if status_filter not in ('all', 'finished', 'ended_locked', 'active', 'locked', 'not_started'):
             status_filter = 'all'
 
         if class_filter and class_filter != 'Semua Kelas':
@@ -622,6 +624,8 @@ class ExamResultsView(View):
 
         # Map sesi terbaik per siswa
         session_map = get_student_best_session_map(exam, related_sch_ids)
+        can_reset = can_manage_sessions(request.user) and not exam.archived_at
+        restorable = restorable_reset_logs(exam) if can_reset else {}
         scope = resolve_question_scope(exam, request.user, request.GET.get('guru'))
         parts = part_scores([se.id for se in session_map.values()], scope.question_ids) if scope.is_scoped else None
 
@@ -674,6 +678,8 @@ class ExamResultsView(View):
                 'status_label': status_label,
                 'status_badge': status_badge,
                 'is_passed': score >= kkm and is_finished,
+                'ended_locked': bool(is_finished and session.ended_locked),
+                'restore_log': restorable.get(s.id) if not session else None,
             })
 
         total_students = len(students)
@@ -683,7 +689,9 @@ class ExamResultsView(View):
         passed_count = sum(1 for p in participants_data if p['is_passed'])
         pass_rate = round((passed_count / completed_count) * 100, 1) if completed_count > 0 else 0.0
 
-        if status_filter != 'all':
+        if status_filter == 'ended_locked':
+            participants_data = [p for p in participants_data if p['ended_locked']]
+        elif status_filter != 'all':
             participants_data = [p for p in participants_data if p['status_key'] == status_filter]
 
         stats = {
@@ -702,7 +710,10 @@ class ExamResultsView(View):
             question_ids=scope.question_ids,
         )
 
+        now = timezone.now()
         context = {
+            'can_reset': can_reset,
+            'schedule_open': exam.schedules.filter(end_time__gt=now).exists(),
             'scope': scope,
             'scope_guru': str(scope.teacher.id) if scope.teacher and scope.can_pick else '',
             'scope_question_count': len(scope.question_ids) if scope.is_scoped else None,
@@ -723,6 +734,42 @@ class ExamResultsView(View):
             'all_exams': _annotated_results_exams(request.user),
         }
         return render(request, 'reports/exam_results.html', context)
+
+
+def _results_redirect(exam, request):
+    tab = request.POST.get('next_query', '')
+    url = reverse('reports:exam_results_detail', args=[exam.id])
+    return redirect(f"{url}?{tab}" if tab else url)
+
+
+@require_POST
+def exam_results_reset(request, exam_id):
+    """Reset nilai siswa terpilih di Rekap Nilai agar bisa ikut susulan (admin/kurikulum)."""
+    if not can_manage_sessions(request.user):
+        return HttpResponseForbidden("Hanya admin dan kurikulum yang bisa me-reset nilai.")
+    exam = get_object_or_404(exams_visible_to(request.user), id=exam_id)
+    try:
+        done = reset_finished_sessions(exam, request.POST.getlist('session_ids'), request.user, request.POST.get('reason'))
+    except SessionActionError as exc:
+        return HttpResponse(exc.message, status=exc.status)
+    invalidate_overview()
+    messages.success(request, f"{len(done)} nilai di-reset. Siswa bisa mengerjakan ulang saat jadwal susulan dibuka.")
+    return _results_redirect(exam, request)
+
+
+@require_POST
+def exam_results_restore(request, exam_id, log_id):
+    """Batalkan reset nilai: sesi, lembar jawaban, dan nilai lama dikembalikan."""
+    if not can_manage_sessions(request.user):
+        return HttpResponseForbidden("Hanya admin dan kurikulum yang bisa memulihkan nilai.")
+    exam = get_object_or_404(exams_visible_to(request.user), id=exam_id)
+    try:
+        session = restore_reset(exam, log_id, request.user, request.POST.get('reason'))
+    except SessionActionError as exc:
+        return HttpResponse(exc.message, status=exc.status)
+    invalidate_overview()
+    messages.success(request, f"Nilai {session.student.full_name} dipulihkan ({session.score:g}).")
+    return _results_redirect(exam, request)
 
 
 class ExamResultsAnswersView(View):
@@ -839,7 +886,8 @@ def build_exam_results_export(exam, allowed_class_ids=None, scope=None):
             'nis': s.nis,
             'full_name': s.full_name,
             'class_name': s.class_room.name if s.class_room else '-',
-            'status_label': 'Selesai' if is_fin else (session.get_status_display() if session else 'Belum Mulai'),
+            'status_label': (('Selesai (terkunci sampai habis)' if session.ended_locked else 'Selesai') if is_fin
+                             else (session.get_status_display() if session else 'Belum Mulai')),
             'correct_count': correct,
             'wrong_count': max(0, answered - correct),
             'blank_count': max(0, total_n - answered),

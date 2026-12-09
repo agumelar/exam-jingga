@@ -172,6 +172,7 @@ def grade_exam_session(session):
             session.refresh_from_db()
             return locked.score
 
+        locked.ended_locked = locked.status == 'locked' and locked.calculate_remaining_seconds() <= 0
         answers = list(locked.student_answers.select_related('question'))
         for ans in answers:
             ans.evaluate_correctness()
@@ -182,7 +183,7 @@ def grade_exam_session(session):
         locked.status = 'finished'
         locked.finished_at = timezone.now()
         locked.remaining_seconds = 0
-        locked.save(update_fields=['score', 'status', 'finished_at', 'remaining_seconds'])
+        locked.save(update_fields=['score', 'status', 'finished_at', 'remaining_seconds', 'ended_locked'])
 
     session.refresh_from_db()
     return session.score
