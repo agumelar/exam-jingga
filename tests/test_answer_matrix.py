@@ -151,8 +151,32 @@ def test_answers_tab_partial_for_admin(client, world):
     assert res.status_code == 200
     html = res.content.decode()
     assert 'Siswa am1' in html
+    # Rincian (teks soal) baru diambil saat nama siswa diklik, agar daftar tetap ringan.
+    assert 'Isi soal ke-2' not in html
+    assert reverse('reports:exam_results_answer_detail', args=[world['exam'].id, world['budi'].id]) in html
+
+
+@pytest.mark.django_db
+def test_answer_detail_has_wrong_questions_and_cp(client, world):
+    q1, q2, q3 = world['qs']
+    _finish(world['sch1'], world['budi'], [(q1, 'A'), (q2, 'C'), (q3, 'C')], 66.7)
+    client.force_login(world['admin'])
+
+    html = client.get(reverse('reports:exam_results_answer_detail',
+                              args=[world['exam'].id, world['budi'].id])).content.decode()
+
     assert 'Isi soal ke-2' in html
-    assert 'CP 1' in html
+    assert 'Isi soal ke-1' not in html
+    assert 'CP 1' in html and 'CP 2' in html
+
+
+@pytest.mark.django_db
+def test_answer_detail_teacher_cannot_open_other_class(client, world):
+    q1, q2, q3 = world['qs']
+    _finish(world['sch2'], world['luar'], [(q1, 'A'), (q2, 'B'), (q3, 'C')], 100.0)
+    client.force_login(world['tuser'])
+    res = client.get(reverse('reports:exam_results_answer_detail', args=[world['exam'].id, world['luar'].id]))
+    assert res.status_code == 404
 
 
 @pytest.mark.django_db

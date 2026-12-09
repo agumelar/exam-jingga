@@ -9,3 +9,11 @@
 }
 
 @variant dark (&:where(.dark, .dark *));
+
+/* Kotak benar/salah/kosong di tab Jawaban Siswa: kelas pendek agar daftar ratusan siswa tetap ringan. */
+@layer components {
+  .am-sq { @apply w-6 h-6 rounded-md text-[11px] font-semibold flex items-center justify-center; }
+  .am-b { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-100; }
+  .am-s { @apply bg-red-100 text-red-800 dark:bg-red-900/70 dark:text-red-100; }
+  .am-k { @apply bg-stone-100 text-stone-600 dark:bg-stone-700 dark:text-stone-100; }
+}

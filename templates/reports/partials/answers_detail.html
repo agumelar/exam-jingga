@@ -1,0 +1,42 @@
+{% if not r %}
+  <p class="text-xs text-stone-500 dark:text-stone-400">Siswa ini belum mengerjakan paket ini.</p>
+{% else %}
+  <div class="grid gap-5 {% if matrix.cp_enabled %}md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]{% endif %}">
+    {% if matrix.cp_enabled %}
+      <div>
+        <p class="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">Ketercapaian per CP</p>
+        {% for g in r.cp_summary %}
+          <div class="mb-2.5">
+            <div class="flex justify-between gap-3 text-xs">
+              <span class="text-stone-700 dark:text-stone-200">{{ g.label }}</span>
+              <span class="shrink-0 font-semibold {% if g.below_kkm %}text-red-700 dark:text-red-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">{{ g.correct }}/{{ g.total }}</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-stone-100 dark:bg-stone-800 mt-1 overflow-hidden">
+              <div class="h-full rounded-full {% if g.below_kkm %}bg-red-500{% else %}bg-emerald-500{% endif %}" style="width: {{ g.pct }}%"></div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <div>
+      <p class="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">Soal yang salah atau kosong ({{ r.wrong_items|length }})</p>
+      {% for w in r.wrong_items %}
+        <div x-data="{ full: false }" class="py-2 {% if not forloop.last %}border-b border-stone-100 dark:border-stone-800{% endif %}">
+          <p class="text-xs">
+            <span class="font-semibold text-stone-900 dark:text-white">No {{ w.no }}</span>
+            <span class="text-red-700 dark:text-red-400">&middot; jawab {{ w.chosen|default:"kosong" }}</span>
+            <span class="text-emerald-700 dark:text-emerald-400">&middot; kunci {{ w.key }}</span>
+            {% if w.cp %}<span class="text-stone-500 dark:text-stone-400">&middot; {{ w.cp }}</span>{% endif %}
+          </p>
+          <p class="text-xs text-stone-600 dark:text-stone-300 mt-0.5" :class="full ? '' : 'line-clamp-3'">{{ w.text }}</p>
+          {% if w.text|length > 220 %}
+            <button type="button" @click="full = !full" x-text="full ? 'Ringkas' : 'Tampilkan semua'"
+                    class="text-xs font-semibold text-orange-700 dark:text-orange-400 mt-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600 rounded">Tampilkan semua</button>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="text-xs text-stone-500 dark:text-stone-400">Semua soal dijawab benar.</p>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}

@@ -738,6 +738,25 @@ class ExamResultsAnswersView(View):
         })
 
 
+class ExamResultsAnswerDetailView(View):
+    """Rincian satu siswa di tab Jawaban Siswa (ringkasan CP dan soal yang salah), diambil saat namanya diklik."""
+    def get(self, request, exam_id, student_id):
+        if not is_staff_or_admin(request.user):
+            return HttpResponseForbidden("Unauthorized")
+
+        exam = get_object_or_404(exams_visible_to(request.user).select_related('subject'), id=exam_id)
+        student = get_object_or_404(
+            expected_students_for_exam(exam, _allowed_class_ids(request.user, exam)).select_related('class_room'),
+            id=student_id,
+        )
+        session_map = get_student_best_session_map(exam, list(exam.schedules.values_list('id', flat=True)))
+        matrix = build_answer_matrix(exam, [student], session_map, kkm=SchoolSetting.get_settings().kkm)
+        return render(request, 'reports/partials/answers_detail.html', {
+            'matrix': matrix,
+            'r': matrix['rows'][0] if matrix['rows'] else None,
+        })
+
+
 class ExamResultsExportView(View):
     """Download Rekap Hasil Ujian (.xlsx) via openpyxl."""
     def get(self, request, exam_id):

@@ -37,7 +37,7 @@ def build_answer_matrix(exam, students, session_map, kkm=75):
     questions = _questions(exam)
     cp_labels = list(dict.fromkeys(q['cp'] for q in questions if q['cp']))
     cp_enabled = 2 <= len(cp_labels) <= CP_MAX
-    groups = cp_labels + ([TANPA_CP] if cp_enabled and any(not q['cp'] for q in questions) else [])
+    groups = (cp_labels + ([TANPA_CP] if any(not q['cp'] for q in questions) else [])) if cp_enabled else []
 
     picked = []
     not_started = 0
@@ -91,6 +91,6 @@ def build_answer_matrix(exam, students, session_map, kkm=75):
         'not_started': not_started,
         'cp_enabled': cp_enabled,
         'cp_count': len(cp_labels),
-        'cp_groups': groups if cp_enabled else [],
+        'cp_groups': groups,
         'kkm': kkm,
     }
