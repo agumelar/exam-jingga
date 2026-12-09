@@ -42,6 +42,8 @@ from apps.accounts.policy import (
 )
 from apps.reports.session_actions import SessionActionError, perform_session_action
 from apps.reports.answer_matrix import CP_MAX, build_answer_matrix
+from apps.reports.question_scope import (QuestionScope, collaborative_authors, own_question_ids, part_scores,
+                                         resolve_question_scope)
 from apps.exam_engine.eligibility import expected_class_ids_for_exam, expected_students_for_exam
 from apps.reports.utils import LogisticsCapacityError, place_unassigned_students
 from apps.reports.monitoring_overview import invalidate_overview, today_overview
@@ -572,6 +574,16 @@ class ExamResultsListView(View):
         return render(request, 'reports/exam_results_list.html', context)
 
 
+def _counts(session, parts):
+    """Benar, terjawab, jumlah soal, nilai sesi; parts (part_scores) dipakai bila laporan disaring per guru."""
+    if session is None:
+        return 0, 0, 0, 0.0
+    if parts is None:
+        return session.correct_n, session.answered_n, session.total_n, round(session.score or 0, 1)
+    p = parts.get(session.id) or {'correct': 0, 'answered': 0, 'total': 0, 'score': 0.0}
+    return p['correct'], p['answered'], p['total'], p['score']
+
+
 class ExamResultsView(View):
     """
     Tampilan Detail Hasil Ujian & Rekapitulasi Nilai per Siswa & Kelas.
@@ -610,6 +622,8 @@ class ExamResultsView(View):
 
         # Map sesi terbaik per siswa
         session_map = get_student_best_session_map(exam, related_sch_ids)
+        scope = resolve_question_scope(exam, request.user, request.GET.get('guru'))
+        parts = part_scores([se.id for se in session_map.values()], scope.question_ids) if scope.is_scoped else None
 
         # Hitung statistik
         participants_data = []
@@ -620,16 +634,15 @@ class ExamResultsView(View):
             sid = str(s.id)
             session = session_map.get(sid)
             is_finished = session and session.status == 'finished'
-            score = round(session.score, 1) if is_finished else 0.0
+            correct_cnt, answered_cnt, total_cnt, part_score = _counts(session, parts)
+            score = part_score if is_finished else 0.0
 
             if is_finished:
                 completed_count += 1
                 scores_list.append(score)
 
-            correct_cnt = session.correct_n if session else 0
-            answered_cnt = session.answered_n if session else 0
             wrong_cnt = max(0, answered_cnt - correct_cnt)
-            blank_cnt = max(0, (session.total_n if session else 0) - answered_cnt)
+            blank_cnt = max(0, total_cnt - answered_cnt)
 
             status_key = session.status if session else 'not_started'
             status_label = 'Belum Mulai'
@@ -653,6 +666,7 @@ class ExamResultsView(View):
                 'session': session,
                 'is_finished': is_finished,
                 'score': score,
+                'package_score': round(session.score or 0, 1) if is_finished and parts is not None else None,
                 'correct_count': correct_cnt,
                 'wrong_count': wrong_cnt,
                 'blank_count': blank_cnt,
@@ -684,10 +698,15 @@ class ExamResultsView(View):
         }
 
         analysis = calculate_distractor_analysis(
-            exam, related_sch_ids, student_ids=None if allowed_class_ids is None else [s.id for s in students]
+            exam, related_sch_ids, student_ids=None if allowed_class_ids is None else [s.id for s in students],
+            question_ids=scope.question_ids,
         )
 
         context = {
+            'scope': scope,
+            'scope_guru': str(scope.teacher.id) if scope.teacher and scope.can_pick else '',
+            'scope_question_count': len(scope.question_ids) if scope.is_scoped else None,
+            'package_question_count': exam.exam_questions.count(),
             'active_menu': 'hasil_ujian',
             'page_title': f"Hasil Ujian: {exam.title}",
             'page_subtitle': f"{exam.subject.name if exam.subject else 'Umum'} | {exam.exam_type}",
@@ -726,7 +745,9 @@ class ExamResultsAnswersView(View):
         students = list(students_qs.select_related('class_room').order_by('class_room__name', 'full_name'))
 
         session_map = get_student_best_session_map(exam, list(exam.schedules.values_list('id', flat=True)))
-        matrix = build_answer_matrix(exam, students, session_map, kkm=SchoolSetting.get_settings().kkm)
+        scope = resolve_question_scope(exam, request.user, request.GET.get('guru'))
+        matrix = build_answer_matrix(exam, students, session_map, kkm=SchoolSetting.get_settings().kkm,
+                                     question_ids=scope.question_ids)
         page = _paginate(matrix['rows'], _requested_page(request))
 
         return render(request, 'reports/partials/answers_tab.html', {
@@ -735,6 +756,8 @@ class ExamResultsAnswersView(View):
             'rows': page['participants'],
             'page': page,
             'cp_max': CP_MAX,
+            'scope_guru': str(scope.teacher.id) if scope.teacher and scope.can_pick else '',
+            'scoped': scope.is_scoped,
         })
 
 
@@ -750,7 +773,9 @@ class ExamResultsAnswerDetailView(View):
             id=student_id,
         )
         session_map = get_student_best_session_map(exam, list(exam.schedules.values_list('id', flat=True)))
-        matrix = build_answer_matrix(exam, [student], session_map, kkm=SchoolSetting.get_settings().kkm)
+        scope = resolve_question_scope(exam, request.user, request.GET.get('guru'))
+        matrix = build_answer_matrix(exam, [student], session_map, kkm=SchoolSetting.get_settings().kkm,
+                                     question_ids=scope.question_ids)
         return render(request, 'reports/partials/answers_detail.html', {
             'matrix': matrix,
             'r': matrix['rows'][0] if matrix['rows'] else None,
@@ -764,40 +789,74 @@ class ExamResultsExportView(View):
             return HttpResponseForbidden("Unauthorized")
 
         exam = get_object_or_404(exams_visible_to(request.user).select_related('subject', 'teacher'), id=exam_id)
-        return build_exam_results_export(exam, _allowed_class_ids(request.user, exam))
+        return build_exam_results_export(exam, _allowed_class_ids(request.user, exam),
+                                         scope=resolve_question_scope(exam, request.user, request.GET.get('guru')))
 
 
-def build_exam_results_export(exam, allowed_class_ids=None):
-    """Rekap nilai dan analisis butir sebagai file Excel (dipakai unduhan dan backup sebelum hapus permanen)."""
+def build_exam_results_export(exam, allowed_class_ids=None, scope=None):
+    """
+    Rekap nilai dan analisis butir sebagai file Excel (dipakai unduhan dan backup sebelum hapus permanen).
+    scope (question_scope): di paket kolaboratif, file guru hanya berisi soal buatannya dengan nilai dari soal itu
+    plus nilai paket sebagai pembanding; file lengkap (Kurikulum, admin, arsip) mendapat kolom nilai per guru.
+    """
+    if scope is None:
+        scope = QuestionScope(teachers=collaborative_authors(exam), can_pick=True)
     related_sch_ids = list(exam.schedules.values_list('id', flat=True))
     students_qs = expected_students_for_exam(exam, allowed_class_ids)
 
     students = list(students_qs.order_by('class_room__name', 'full_name'))
     session_map = get_student_best_session_map(exam, related_sch_ids)
+    session_ids = [se.id for se in session_map.values()]
+    parts = part_scores(session_ids, scope.question_ids) if scope.is_scoped else None
+
+    extra_columns, extra_sources, scope_note = [], [], None
+    if scope.is_scoped:
+        total = exam.exam_questions.count()
+        scope_note = (f"Bagian {scope.teacher.full_name}: {len(scope.question_ids)} dari {total} soal paket. "
+                      f"Nilai Akhir dihitung dari soal-soal ini; Nilai Paket dari semua soal.")
+        extra_columns.append(f"Nilai Paket ({total} soal)")
+        extra_sources.append(None)
+    else:
+        for t in scope.teachers:
+            qids = own_question_ids(exam, t)
+            extra_columns.append(f"Nilai {t.full_name} ({len(qids)} soal)")
+            extra_sources.append(part_scores(session_ids, qids))
 
     participants_data = []
     for s in students:
         session = session_map.get(str(s.id))
-        is_fin = session and session.status == 'finished'
+        is_fin = bool(session and session.status == 'finished')
+        correct, answered, total_n, score = _counts(session, parts)
+        extra = []
+        for source in extra_sources:
+            if not is_fin:
+                extra.append(None)
+            elif source is None:
+                extra.append(round(session.score or 0, 1))
+            else:
+                extra.append((source.get(session.id) or {}).get('score', 0.0))
         participants_data.append({
             'nis': s.nis,
             'full_name': s.full_name,
             'class_name': s.class_room.name if s.class_room else '-',
             'status_label': 'Selesai' if is_fin else (session.get_status_display() if session else 'Belum Mulai'),
-            'correct_count': session.correct_n if session else 0,
-            'wrong_count': max(0, session.answered_n - session.correct_n) if session else 0,
-            'blank_count': max(0, session.total_n - session.answered_n) if session else 0,
-            'score': round(session.score, 1) if is_fin else 0.0,
+            'correct_count': correct,
+            'wrong_count': max(0, answered - correct),
+            'blank_count': max(0, total_n - answered),
+            'score': score if is_fin else 0.0,
             'is_finished': is_fin,
+            'extra': extra,
         })
 
     analysis_dict = calculate_distractor_analysis(
-        exam, related_sch_ids, student_ids=None if allowed_class_ids is None else [s.id for s in students]
+        exam, related_sch_ids, student_ids=None if allowed_class_ids is None else [s.id for s in students],
+        question_ids=scope.question_ids,
     )
     kkm = SchoolSetting.get_settings().kkm
-    matrix = build_answer_matrix(exam, students, session_map, kkm=kkm)
+    matrix = build_answer_matrix(exam, students, session_map, kkm=kkm, question_ids=scope.question_ids)
     return generate_exam_results_excel(exam, participants_data, analysis_dict['analysis_data'],
-                                       kkm=kkm, answer_matrix=matrix)
+                                       kkm=kkm, answer_matrix=matrix,
+                                       extra_columns=extra_columns, scope_note=scope_note)
 
 
 class DistractorAnalysisView(View):

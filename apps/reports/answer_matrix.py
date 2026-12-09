@@ -12,14 +12,20 @@ CP_MAX = 12
 TANPA_CP = 'Tanpa CP'
 
 
-def _questions(exam):
+def _questions(exam, question_ids=None):
+    wanted = None if question_ids is None else set(question_ids)
     out = []
+    package_no = 0
     for eq in exam.exam_questions.select_related('question').order_by('order_number'):
         q = eq.question
         if not q:
             continue
+        package_no += 1
+        if wanted is not None and q.id not in wanted:
+            continue
         out.append({
             'no': len(out) + 1,
+            'package_no': package_no,
             'id': q.id,
             'key': (q.correct_answer or '').strip().upper(),
             'text': ' '.join((q.question_text or '').split()),
@@ -28,13 +34,15 @@ def _questions(exam):
     return out
 
 
-def build_answer_matrix(exam, students, session_map, kkm=75):
+def build_answer_matrix(exam, students, session_map, kkm=75, question_ids=None):
     """
     students: siswa yang boleh dilihat (sudah difilter kelas/pencarian), berurutan.
     session_map: hasil get_student_best_session_map (sesi terbaik per siswa).
+    question_ids: soal satu guru di paket kolaboratif (lihat question_scope); nomor diurutkan ulang 1..n,
+    nomor paket tetap ada di 'package_no', dan nilai baris dihitung dari soal-soal itu.
     Siswa yang belum punya sesi tidak dibuatkan baris, hanya dihitung di not_started.
     """
-    questions = _questions(exam)
+    questions = _questions(exam, question_ids)
     cp_labels = list(dict.fromkeys(q['cp'] for q in questions if q['cp']))
     cp_enabled = 2 <= len(cp_labels) <= CP_MAX
     groups = (cp_labels + ([TANPA_CP] if any(not q['cp'] for q in questions) else [])) if cp_enabled else []
@@ -60,9 +68,10 @@ def build_answer_matrix(exam, students, session_map, kkm=75):
         for q in questions:
             pick = chosen.get((session.id, q['id']))
             state = 'k' if pick is None else ('b' if pick == q['key'] else 's')
-            cells.append({'no': q['no'], 'state': state, 'chosen': pick, 'key': q['key']})
+            cells.append({'no': q['no'], 'package_no': q['package_no'], 'state': state, 'chosen': pick, 'key': q['key']})
             if state != 'b':
-                wrong_items.append({'no': q['no'], 'chosen': pick, 'key': q['key'], 'text': q['text'], 'cp': q['cp']})
+                wrong_items.append({'no': q['no'], 'package_no': q['package_no'], 'chosen': pick, 'key': q['key'],
+                                    'text': q['text'], 'cp': q['cp']})
             if cp_enabled:
                 g = per_group[q['cp'] or TANPA_CP]
                 g[1] += 1
@@ -77,7 +86,8 @@ def build_answer_matrix(exam, students, session_map, kkm=75):
             'student': student,
             'session': session,
             'is_finished': session.status == 'finished',
-            'score': round(session.score or 0, 1),
+            'score': round(session.score or 0, 1) if question_ids is None
+            else (round(correct / len(cells) * 100, 1) if cells else 0.0),
             'cells': cells,
             'wrong_items': wrong_items,
             'correct': correct,

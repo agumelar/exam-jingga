@@ -24,7 +24,7 @@
   {% if exam %}
     <div class="flex items-center gap-3">
       <a
-        href="{% url 'reports:exam_results_export' exam.id %}"
+        href="{% url 'reports:exam_results_export' exam.id %}{% if scope_guru %}?guru={{ scope_guru }}{% endif %}"
         class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-semibold text-xs tracking-wide transition shadow-lg shadow-emerald-600/20 active:scale-95 flex items-center gap-2"
       >
         <i data-lucide="download" class="w-4 h-4"></i>
@@ -65,6 +65,37 @@
       </select>
     </form>
   </div>
+
+  {% if exam and scope.teachers %}
+    <!-- Paket kolaboratif: hasil per guru dari soal buatannya -->
+    <div class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+      <div class="flex items-start gap-3 flex-1 min-w-0">
+        <div class="p-2.5 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 rounded-xl shrink-0">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+        <p class="text-xs text-stone-700 dark:text-stone-200 leading-relaxed">
+          Paket ini disusun {{ scope.teachers|length }} guru ({% for t in scope.teachers %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}).
+          {% if scope.is_scoped %}
+            Yang tampil hanya <span class="font-semibold">{{ scope_question_count }} soal buatan {% if scope.can_pick %}{{ scope.teacher.full_name }}{% else %}Anda{% endif %}</span> dari {{ package_question_count }} soal paket, dinomori ulang 1&ndash;{{ scope_question_count }}. Nilai, rata-rata, dan ketuntasan dihitung dari soal-soal itu; nilai paket ditampilkan kecil sebagai pembanding.
+          {% else %}
+            Yang tampil semua {{ package_question_count }} soal dengan nilai paket.{% if scope.can_pick %} Pilih guru untuk melihat hasil dari soal buatannya.{% endif %}
+          {% endif %}
+        </p>
+      </div>
+      {% if scope.can_pick %}
+        <form method="get" class="w-full sm:w-64 shrink-0">
+          <input type="hidden" name="tab" value="{{ active_tab }}" />
+          <select name="guru" onchange="this.form.submit()" aria-label="Soal guru"
+                  class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer">
+            <option value="">Semua soal paket</option>
+            {% for t in scope.teachers %}
+              <option value="{{ t.id }}" {% if scope_guru == t.id|stringformat:'s' %}selected{% endif %}>Soal {{ t.full_name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
 
   {% if exam %}
     <!-- Summary Statistics Cards -->
@@ -151,6 +182,7 @@
         <!-- Filter Toolbar -->
         <form method="get" class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
           <input type="hidden" name="tab" value="rekap" />
+          {% if scope_guru %}<input type="hidden" name="guru" value="{{ scope_guru }}" />{% endif %}
           
           <div class="relative flex-1 w-full">
             <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-stone-400 pointer-events-none"></i>
@@ -278,7 +310,7 @@
                       {% if p.is_finished %}{{ p.blank_count }}{% else %}-{% endif %}
                     </td>
                     <td {% if p.is_finished %}data-sort-value="{{ p.score }}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-right font-bold text-xl text-stone-900 dark:text-white">
-                      {% if p.is_finished %}{{ p.score }}{% else %}-{% endif %}
+                      {% if p.is_finished %}{{ p.score }}{% if p.package_score is not None %}<span class="block text-[11px] font-medium text-stone-500 dark:text-stone-400">paket {{ p.package_score }}</span>{% endif %}{% else %}-{% endif %}
                     </td>
                     <td {% if p.is_finished %}data-sort-value="{% if p.is_passed %}1{% else %}2{% endif %}"{% else %}data-sort-empty="1"{% endif %} class="py-4 px-5 text-center">
                       {% if p.is_finished %}
@@ -380,7 +412,7 @@
               <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
                 {% for item in analysis %}
                   <tr data-sort-row data-initial-index="{{ forloop.counter0 }}" class="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                    <td data-sort-value="{{ item.no }}" class="py-4 px-5 text-sm font-semibold text-stone-400">{{ item.no }}</td>
+                    <td data-sort-value="{{ item.no }}" class="py-4 px-5 text-sm font-semibold text-stone-500 dark:text-stone-400">{{ item.no }}{% if scope.is_scoped %}<span class="block text-[11px] font-medium">paket {{ item.package_no }}</span>{% endif %}</td>
                     <td class="py-4 px-5">
                       <p class="text-xs font-normal text-stone-800 dark:text-stone-200 mb-3 line-clamp-2 leading-relaxed">
                         {{ item.question_text }}
@@ -447,6 +479,7 @@
         <form id="answers-filter" onsubmit="return false"
               hx-get="{% url 'reports:exam_results_answers' exam.id %}" hx-target="#answers-panel" hx-trigger="change, keyup changed delay:500ms from:#answers-q"
               class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row items-center gap-4">
+          {% if scope_guru %}<input type="hidden" name="guru" value="{{ scope_guru }}" />{% endif %}
           <div class="relative flex-1 w-full">
             <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-stone-400 pointer-events-none"></i>
             <input id="answers-q" type="text" name="q" value="{{ search_query }}" placeholder="Cari nama siswa atau NIS" aria-label="Cari siswa"
@@ -467,7 +500,7 @@
           <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-100 dark:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-800"></span>Benar</span>
           <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-red-100 dark:bg-red-900/70 border border-red-300 dark:border-red-800"></span>Salah</span>
           <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-stone-100 dark:bg-stone-700 border border-stone-300 dark:border-stone-700"></span>Kosong</span>
-          <span class="text-stone-500 dark:text-stone-400">Nomor mengikuti paket, sama dengan Analisis Butir; urutan soal di layar siswa diacak. Klik nama siswa untuk melihat rinciannya.</span>
+          <span class="text-stone-500 dark:text-stone-400">{% if scope.is_scoped %}Nomor 1&ndash;{{ scope_question_count }} sama dengan Analisis Butir di atas; nomor paketnya muncul saat kotak disentuh dan di rincian.{% else %}Nomor mengikuti paket, sama dengan Analisis Butir.{% endif %} Urutan soal di layar siswa diacak. Klik nama siswa untuk melihat rinciannya.</span>
         </div>
 
         <div id="answers-panel" class="space-y-3"

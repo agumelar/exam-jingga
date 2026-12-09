@@ -36,13 +36,13 @@
         </div>
         <div class="col-span-2 sm:col-span-1 grid grid-cols-9 sm:grid-cols-15 gap-1 w-max" aria-label="Benar dan salah per soal">
           {% for c in r.cells %}
-            <span class="am-sq am-{{ c.state }}" title="Soal {{ c.no }}: {{ c.chosen|default:'kosong' }}, kunci {{ c.key }}">{{ c.no }}</span>
+            <span class="am-sq am-{{ c.state }}" title="Soal {{ c.no }}{% if scoped %} (paket {{ c.package_no }}){% endif %}: {{ c.chosen|default:'kosong' }}, kunci {{ c.key }}">{{ c.no }}</span>
           {% endfor %}
         </div>
       </button>
 
       <div x-show="open" style="display: none" class="border-t border-stone-100 dark:border-stone-800 p-4"
-           hx-get="{% url 'reports:exam_results_answer_detail' exam.id r.student.id %}" hx-trigger="intersect once">
+           hx-get="{% url 'reports:exam_results_answer_detail' exam.id r.student.id %}{% if scope_guru %}?guru={{ scope_guru }}{% endif %}" hx-trigger="intersect once">
         <p class="text-xs text-stone-500 dark:text-stone-400">Memuat rincian…</p>
       </div>
     </div>

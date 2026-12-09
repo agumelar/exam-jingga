@@ -80,25 +80,39 @@ def _discrimination_label(d):
     return "Perlu revisi"
 
 
-def calculate_distractor_analysis(exam, schedule_ids=None, student_ids=None):
+def calculate_distractor_analysis(exam, schedule_ids=None, student_ids=None, question_ids=None):
     """
     Analisis butir: tingkat kesukaran, daya pembeda (kelompok atas vs bawah 27%), dan sebaran pilihan A-E.
     Jawaban tersimpan dalam huruf asli soal, jadi sebaran tetap valid walau opsi diacak per siswa.
     student_ids: batasi ke siswa tertentu (guru hanya melihat kelas yang ia ajar).
+    question_ids: batasi ke soal satu guru di paket kolaboratif; peringkat kelompok atas/bawah lalu memakai
+    nilai dari soal-soal itu saja. 'no' dinomori ulang, 'package_no' tetap nomor di paket.
     """
+    from apps.reports.question_scope import part_scores
+
     if schedule_ids is None:
         schedule_ids = get_exam_related_schedules(exam)
 
-    # 1. Ambil daftar butir soal ujian berurutan
+    # 1. Ambil daftar butir soal ujian berurutan (beserta nomor paketnya)
     exam_questions = exam.exam_questions.select_related('question').order_by('order_number')
-    questions = [eq.question for eq in exam_questions if eq.question]
+    numbered = [(n, eq.question) for n, eq in enumerate((eq for eq in exam_questions if eq.question), start=1)]
+    if question_ids is not None:
+        wanted = set(question_ids)
+        numbered = [(n, q) for n, q in numbered if q.id in wanted]
+    questions = [q for _, q in numbered]
+    package_no = {q.id: n for n, q in numbered}
 
     # 2. Ambil semua sesi yang selesai
     finished_sessions = ExamSession.objects.filter(schedule_id__in=schedule_ids, status='finished')
     if student_ids is not None:
         finished_sessions = finished_sessions.filter(student_id__in=student_ids)
 
-    ranked = list(finished_sessions.order_by('-score').values_list('id', flat=True))
+    if question_ids is None:
+        ranked = list(finished_sessions.order_by('-score').values_list('id', flat=True))
+    else:
+        ids = list(finished_sessions.values_list('id', flat=True))
+        parts = part_scores(ids, question_ids)
+        ranked = sorted(ids, key=lambda i: -parts.get(i, {}).get('score', 0.0))
     finished_session_ids = ranked
     total_finished = len(ranked)
     group_size = max(1, round(total_finished * 0.27)) if total_finished else 0
@@ -186,6 +200,7 @@ def calculate_distractor_analysis(exam, schedule_ids=None, student_ids=None):
 
         analysis_results.append({
             'no': idx,
+            'package_no': package_no[q.id],
             'question_id': str(q.id),
             'question_text': q.question_text,
             'correct_answer': kunci,
@@ -357,7 +372,8 @@ def _answer_matrix_sheets(wb, exam, matrix, header_fill, header_font, regular_fo
         wc.column_dimensions[get_column_letter(5 + j)].width = 14
 
 
-def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75, answer_matrix=None):
+def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75, answer_matrix=None,
+                                extra_columns=(), scope_note=None):
     """
     Membuat file Excel rekap hasil ujian lengkap dengan Rekap Nilai & Analisis Butir Soal.
     """
@@ -385,11 +401,11 @@ def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75, 
     # Title Banner
     ws_rekap.append([f"REKAPITULASI HASIL UJIAN: {exam.title.upper()}"])
     ws_rekap.append([f"Mata Pelajaran: {exam.subject.name if exam.subject else '-'} | Tipe: {exam.exam_type} | Waktu Unduh: {_now_wib()} WIB"])
-    ws_rekap.append([])  # empty row
+    ws_rekap.append([excel_safe(scope_note)] if scope_note else [])
 
     rekap_headers = [
-        "No", "NIS", "Nama Lengkap Siswa", "Kelas", "Status Ujian", 
-        "Jml Benar", "Jml Salah", "Kosong", "Nilai Akhir", f"Status Kelulusan (KKM {kkm:g})"
+        "No", "NIS", "Nama Lengkap Siswa", "Kelas", "Status Ujian",
+        "Jml Benar", "Jml Salah", "Kosong", "Nilai Akhir", f"Status Kelulusan (KKM {kkm:g})", *extra_columns
     ]
     ws_rekap.append(rekap_headers)
 
@@ -414,7 +430,8 @@ def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75, 
             p.get('wrong_count', 0),
             p.get('blank_count', 0),
             p.get('score', 0),
-            "TUNTAS" if p.get('score', 0) >= kkm and p.get('is_finished') else ("BELUM TUNTAS" if p.get('is_finished') else "-")
+            "TUNTAS" if p.get('score', 0) >= kkm and p.get('is_finished') else ("BELUM TUNTAS" if p.get('is_finished') else "-"),
+            *[('-' if v is None else v) for v in p.get('extra', [])],
         ]
         ws_rekap.append([excel_safe(v) for v in row_data])
         current_row = header_row_idx + idx
@@ -429,6 +446,8 @@ def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75, 
             elif col_idx == 9:
                 cell.alignment = right_align
                 cell.font = bold_font
+            elif col_idx > 10:
+                cell.alignment = right_align
 
     # Column Width Auto-Fit
     for col in ws_rekap.columns:
