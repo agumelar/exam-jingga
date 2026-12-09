@@ -15,6 +15,7 @@ urlpatterns = [
     # Exam Results & Distractor Analysis
     path('results/', views.ExamResultsListView.as_view(), name='exam_results_list'),
     path('results/<uuid:exam_id>/', views.ExamResultsView.as_view(), name='exam_results_detail'),
+    path('results/<uuid:exam_id>/answers/', views.ExamResultsAnswersView.as_view(), name='exam_results_answers'),
     path('results/<uuid:exam_id>/export/', views.ExamResultsExportView.as_view(), name='exam_results_export'),
     path('results/<uuid:exam_id>/analysis/', views.DistractorAnalysisView.as_view(), name='distractor_analysis'),
 

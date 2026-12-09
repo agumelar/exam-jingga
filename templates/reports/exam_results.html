@@ -134,6 +134,16 @@
           <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
           <span>Analisis Butir Soal & Pengecoh</span>
         </button>
+
+        <button
+          type="button"
+          @click="activeTab = 'jawaban'"
+          :class="activeTab === 'jawaban' ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900 shadow-md' : 'bg-white dark:bg-stone-900 text-stone-500 border border-stone-200 dark:border-stone-800 hover:bg-stone-50'"
+          class="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-semibold text-xs tracking-wide transition-all cursor-pointer whitespace-nowrap"
+        >
+          <i data-lucide="list-checks" class="w-4 h-4"></i>
+          <span>Jawaban Siswa</span>
+        </button>
       </div>
 
       <!-- TAB 1: REKAP NILAI SISWA -->
@@ -428,6 +438,42 @@
                 {% endfor %}
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: JAWABAN SISWA (dimuat saat tab dibuka) -->
+      <div x-show="activeTab === 'jawaban'" class="space-y-4">
+        <form id="answers-filter" onsubmit="return false"
+              hx-get="{% url 'reports:exam_results_answers' exam.id %}" hx-target="#answers-panel" hx-trigger="change, keyup changed delay:500ms from:#answers-q"
+              class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row items-center gap-4">
+          <div class="relative flex-1 w-full">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-stone-400 pointer-events-none"></i>
+            <input id="answers-q" type="text" name="q" value="{{ search_query }}" placeholder="Cari nama siswa atau NIS" aria-label="Cari siswa"
+                   class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="w-full sm:w-56">
+            <select name="class_name" aria-label="Kelas"
+                    class="w-full bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-2.5 text-xs font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="Semua Kelas">Semua Kelas</option>
+              {% for c in available_classes %}
+                <option value="{{ c }}" {% if selected_class == c %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-300">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-100 dark:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-800"></span>Benar</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-red-100 dark:bg-red-900/70 border border-red-300 dark:border-red-800"></span>Salah</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-stone-100 dark:bg-stone-700 border border-stone-300 dark:border-stone-700"></span>Kosong</span>
+          <span class="text-stone-500 dark:text-stone-400">Nomor mengikuti paket, sama dengan Analisis Butir; urutan soal di layar siswa diacak. Klik nama siswa untuk melihat rinciannya.</span>
+        </div>
+
+        <div id="answers-panel" class="space-y-3"
+             hx-get="{% url 'reports:exam_results_answers' exam.id %}" hx-include="#answers-filter" hx-trigger="intersect once">
+          <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 p-10 text-center text-sm text-stone-600 dark:text-stone-400">
+            Memuat jawaban siswa…
           </div>
         </div>
       </div>

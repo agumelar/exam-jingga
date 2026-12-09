@@ -1,0 +1,98 @@
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-stone-600 dark:text-stone-300">
+  <p>
+    <span class="font-semibold text-stone-900 dark:text-white">{{ page.filtered_count }}</span> siswa sudah mengerjakan
+    {% if matrix.not_started %}&middot; {{ matrix.not_started }} belum mulai (tidak ditampilkan){% endif %}
+  </p>
+  <p class="text-stone-500 dark:text-stone-400">
+    {% if matrix.cp_enabled %}
+      Ringkasan per CP: merah bila di bawah KKM {{ matrix.kkm|floatformat:"-1" }}.
+    {% elif matrix.cp_count == 0 %}
+      Soal di paket ini belum punya CP, jadi ringkasan per CP tidak ditampilkan.
+    {% elif matrix.cp_count == 1 %}
+      Semua soal memakai satu CP, jadi ringkasan per CP sama dengan nilai.
+    {% else %}
+      Paket ini punya {{ matrix.cp_count }} CP berbeda (lebih dari {{ cp_max }}), jadi ringkasan per CP tidak ditampilkan; label CP tetap ada di daftar soal yang salah.
+    {% endif %}
+  </p>
+</div>
+
+<div class="space-y-2">
+  {% for r in rows %}
+    <div x-data="{ open: false }" class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800">
+      <button type="button" @click="open = !open" :aria-expanded="open.toString()"
+              class="w-full grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_4.5rem] gap-3 items-center p-3 sm:p-4 text-left rounded-2xl cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/40 focus-visible:outline-2 focus-visible:outline-orange-600">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-stone-900 dark:text-white truncate">{{ r.student.full_name }}</p>
+          <p class="text-xs text-stone-500 dark:text-stone-400">
+            {{ r.student.nis }} &middot; {{ r.student.class_room.name|default:"-" }} &middot; B {{ r.correct }} S {{ r.wrong }} K {{ r.blank }}
+            {% if not r.is_finished %}&middot; <span class="text-blue-700 dark:text-blue-400">belum selesai</span>{% endif %}
+          </p>
+        </div>
+        <div class="text-right sm:order-last">
+          <p class="text-lg font-bold {% if r.is_finished and r.score < matrix.kkm %}text-red-700 dark:text-red-400{% else %}text-stone-900 dark:text-white{% endif %}">
+            {% if r.is_finished %}{{ r.score|floatformat:1 }}{% else %}-{% endif %}
+          </p>
+          <p class="text-[11px] text-stone-500 dark:text-stone-400">nilai</p>
+        </div>
+        <div class="col-span-2 sm:col-span-1 grid grid-cols-9 sm:grid-cols-15 gap-1 w-max" aria-label="Benar dan salah per soal">
+          {% for c in r.cells %}
+            <span title="Soal {{ c.no }}: {{ c.chosen|default:'kosong' }} (kunci {{ c.key }})"
+                  class="w-6 h-6 rounded-md text-[11px] font-semibold flex items-center justify-center
+                         {% if c.state == 'b' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-100
+                         {% elif c.state == 's' %}bg-red-100 text-red-800 dark:bg-red-900/70 dark:text-red-100
+                         {% else %}bg-stone-100 text-stone-600 dark:bg-stone-700 dark:text-stone-100{% endif %}">{{ c.no }}</span>
+          {% endfor %}
+        </div>
+      </button>
+
+      <div x-show="open" style="display: none" class="border-t border-stone-100 dark:border-stone-800 p-4 grid gap-5 {% if matrix.cp_enabled %}md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]{% endif %}">
+        {% if matrix.cp_enabled %}
+          <div>
+            <p class="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">Ketercapaian per CP</p>
+            {% for g in r.cp_summary %}
+              <div class="mb-2.5">
+                <div class="flex justify-between gap-3 text-xs">
+                  <span class="text-stone-700 dark:text-stone-200">{{ g.label }}</span>
+                  <span class="shrink-0 font-semibold {% if g.below_kkm %}text-red-700 dark:text-red-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">{{ g.correct }}/{{ g.total }}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-stone-100 dark:bg-stone-800 mt-1 overflow-hidden">
+                  <div class="h-full rounded-full {% if g.below_kkm %}bg-red-500{% else %}bg-emerald-500{% endif %}" style="width: {{ g.pct }}%"></div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <div>
+          <p class="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">Soal yang salah atau kosong ({{ r.wrong_items|length }})</p>
+          {% for w in r.wrong_items %}
+            <div class="py-2 {% if not forloop.last %}border-b border-stone-100 dark:border-stone-800{% endif %}">
+              <p class="text-xs">
+                <span class="font-semibold text-stone-900 dark:text-white">No {{ w.no }}</span>
+                <span class="text-red-700 dark:text-red-400">&middot; jawab {{ w.chosen|default:"kosong" }}</span>
+                <span class="text-emerald-700 dark:text-emerald-400">&middot; kunci {{ w.key }}</span>
+                {% if w.cp %}<span class="text-stone-500 dark:text-stone-400">&middot; {{ w.cp }}</span>{% endif %}
+              </p>
+              <p class="text-xs text-stone-600 dark:text-stone-300 mt-0.5 line-clamp-3" title="{{ w.text }}">{{ w.text }}</p>
+            </div>
+          {% empty %}
+            <p class="text-xs text-stone-500 dark:text-stone-400">Semua soal dijawab benar.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 p-10 text-center text-sm text-stone-600 dark:text-stone-400">
+      Belum ada siswa yang mengerjakan paket ini{% if search_query or selected_class != 'Semua Kelas' %} untuk filter ini{% endif %}.
+    </div>
+  {% endfor %}
+</div>
+
+{% if page.num_pages > 1 %}
+  <div class="flex items-center justify-between gap-3">
+    <button type="button" {% if page.prev_page %}hx-get="{% url 'reports:exam_results_answers' exam.id %}" hx-include="#answers-filter" hx-vals='{"page": {{ page.prev_page }}}' hx-target="#answers-panel"{% else %}disabled{% endif %}
+            class="px-4 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+    <span class="text-xs text-stone-600 dark:text-stone-300">Halaman {{ page.page }} dari {{ page.num_pages }}</span>
+    <button type="button" {% if page.next_page %}hx-get="{% url 'reports:exam_results_answers' exam.id %}" hx-include="#answers-filter" hx-vals='{"page": {{ page.next_page }}}' hx-target="#answers-panel"{% else %}disabled{% endif %}
+            class="px-4 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 disabled:opacity-40 cursor-pointer">Berikutnya</button>
+  </div>
+{% endif %}

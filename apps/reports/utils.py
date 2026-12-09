@@ -4,6 +4,7 @@ import random
 from collections import Counter
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -271,7 +272,92 @@ def auto_distribute_logistics(levels, room_count, capacity, sessions_count, exam
     return len(new_logistics)
 
 
-def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75):
+ANSWER_FILL = {
+    'b': PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid"),
+    's': PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid"),
+}
+
+
+def _answer_matrix_sheets(wb, exam, matrix, header_fill, header_font, regular_font, thin_border, center_align):
+    """Sheet Jawaban per Siswa (huruf jawaban, hijau benar, merah salah) dan, bila CP layak, Ketercapaian CP."""
+    questions = matrix['questions']
+    rows = matrix['rows']
+    left = Alignment(horizontal='left', vertical='center')
+
+    def style_header(ws, row_idx, n):
+        for col in range(1, n + 1):
+            cell = ws.cell(row=row_idx, column=col)
+            cell.fill, cell.font, cell.alignment, cell.border = header_fill, header_font, center_align, thin_border
+
+    ws = wb.create_sheet(title="Jawaban per Siswa")
+    ws.append([f"JAWABAN PER SISWA: {exam.title.upper()}"])
+    ws.append(["Nomor soal mengikuti paket (sama dengan Analisis Pengecoh); urutan soal di layar siswa diacak. "
+               "Hijau = benar, merah = salah, kosong = tidak dijawab."])
+    ws.append([])
+    headers = ["No", "NIS", "Nama Lengkap Siswa", "Kelas"] + [str(q['no']) for q in questions] + ["Benar", "Salah", "Kosong", "Nilai"]
+    ws.append(headers)
+    style_header(ws, 4, len(headers))
+    ws.append(["Kunci", "", "", ""] + [q['key'] for q in questions])
+    for col in range(1, len(questions) + 5):
+        cell = ws.cell(row=5, column=col)
+        cell.font, cell.border, cell.alignment = Font(name="Arial", size=10, bold=True), thin_border, center_align
+    for idx, r in enumerate(rows, start=1):
+        st = r['student']
+        line = [idx, st.nis, st.full_name.upper(), st.class_room.name if st.class_room else '-']
+        line += [c['chosen'] or '' for c in r['cells']]
+        line += [r['correct'], r['wrong'], r['blank'], r['score'] if r['is_finished'] else '-']
+        ws.append([excel_safe(v) for v in line])
+        row_idx = 5 + idx
+        for col in range(1, len(line) + 1):
+            cell = ws.cell(row=row_idx, column=col)
+            cell.font, cell.border = regular_font, thin_border
+            cell.alignment = left if col == 3 else center_align
+        for j, c in enumerate(r['cells']):
+            if c['state'] in ANSWER_FILL:
+                ws.cell(row=row_idx, column=5 + j).fill = ANSWER_FILL[c['state']]
+    ws.freeze_panes = 'E6'
+    ws.column_dimensions['A'].width = 7
+    ws.column_dimensions['B'].width = 13
+    ws.column_dimensions['C'].width = 34
+    ws.column_dimensions['D'].width = 12
+    for j in range(len(questions)):
+        ws.column_dimensions[get_column_letter(5 + j)].width = 4.5
+
+    if not matrix['cp_enabled']:
+        return
+    groups = matrix['cp_groups']
+    wc = wb.create_sheet(title="Ketercapaian CP")
+    wc.append([f"KETERCAPAIAN CP PER SISWA: {exam.title.upper()}"])
+    wc.append([f"Persen soal benar per CP. Merah = di bawah KKM {matrix['kkm']:g}. Keterangan CP ada di bawah tabel."])
+    wc.append([])
+    headers = ["No", "NIS", "Nama Lengkap Siswa", "Kelas"] + [f"CP {i}" for i in range(1, len(groups) + 1)]
+    wc.append(headers)
+    style_header(wc, 4, len(headers))
+    for idx, r in enumerate(rows, start=1):
+        st = r['student']
+        line = [idx, st.nis, st.full_name.upper(), st.class_room.name if st.class_room else '-']
+        line += [f"{g['pct']}% ({g['correct']}/{g['total']})" for g in r['cp_summary']]
+        wc.append([excel_safe(v) for v in line])
+        row_idx = 4 + idx
+        for col in range(1, len(line) + 1):
+            cell = wc.cell(row=row_idx, column=col)
+            cell.font, cell.border = regular_font, thin_border
+            cell.alignment = left if col == 3 else center_align
+        for j, g in enumerate(r['cp_summary']):
+            if g['below_kkm']:
+                wc.cell(row=row_idx, column=5 + j).fill = ANSWER_FILL['s']
+    wc.append([])
+    for i, label in enumerate(groups, start=1):
+        wc.append([excel_safe(f"CP {i}"), excel_safe(label)])
+    wc.freeze_panes = 'E5'
+    wc.column_dimensions['B'].width = 13
+    wc.column_dimensions['C'].width = 34
+    wc.column_dimensions['D'].width = 12
+    for j in range(len(groups)):
+        wc.column_dimensions[get_column_letter(5 + j)].width = 14
+
+
+def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75, answer_matrix=None):
     """
     Membuat file Excel rekap hasil ujian lengkap dengan Rekap Nilai & Analisis Butir Soal.
     """
@@ -405,6 +491,9 @@ def generate_exam_results_excel(exam, participants_data, analysis_data, kkm=75):
         max_len = max(len(str(cell.value or '')) for cell in col)
         col_letter = col[0].column_letter
         ws_analisis.column_dimensions[col_letter].width = max(max_len + 4, 12)
+
+    if answer_matrix is not None:
+        _answer_matrix_sheets(wb, exam, answer_matrix, header_fill, header_font, regular_font, thin_border, center_align)
 
     # Return HTTP Response
     output = io.BytesIO()

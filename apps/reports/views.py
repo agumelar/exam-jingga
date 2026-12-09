@@ -41,6 +41,7 @@ from apps.accounts.policy import (
     teacher_of,
 )
 from apps.reports.session_actions import SessionActionError, perform_session_action
+from apps.reports.answer_matrix import CP_MAX, build_answer_matrix
 from apps.exam_engine.eligibility import expected_class_ids_for_exam, expected_students_for_exam
 from apps.reports.utils import LogisticsCapacityError, place_unassigned_students
 from apps.reports.monitoring_overview import invalidate_overview, today_overview
@@ -705,6 +706,38 @@ class ExamResultsView(View):
         return render(request, 'reports/exam_results.html', context)
 
 
+class ExamResultsAnswersView(View):
+    """Isi tab Jawaban Siswa (dimuat HTMX saat tab dibuka): benar/salah per soal, ringkasan CP, soal yang salah."""
+    def get(self, request, exam_id):
+        if not is_staff_or_admin(request.user):
+            return HttpResponseForbidden("Unauthorized")
+
+        exam = get_object_or_404(exams_visible_to(request.user).select_related('subject'), id=exam_id)
+        allowed_class_ids = _allowed_class_ids(request.user, exam)
+        all_students = expected_students_for_exam(exam, allowed_class_ids)
+
+        class_filter = request.GET.get('class_name', 'Semua Kelas')
+        search_query = request.GET.get('q', '').strip()
+        students_qs = all_students
+        if class_filter and class_filter != 'Semua Kelas':
+            students_qs = students_qs.filter(class_room__name=class_filter)
+        if search_query:
+            students_qs = students_qs.filter(Q(full_name__icontains=search_query) | Q(nis__icontains=search_query))
+        students = list(students_qs.select_related('class_room').order_by('class_room__name', 'full_name'))
+
+        session_map = get_student_best_session_map(exam, list(exam.schedules.values_list('id', flat=True)))
+        matrix = build_answer_matrix(exam, students, session_map, kkm=SchoolSetting.get_settings().kkm)
+        page = _paginate(matrix['rows'], _requested_page(request))
+
+        return render(request, 'reports/partials/answers_tab.html', {
+            'exam': exam,
+            'matrix': matrix,
+            'rows': page['participants'],
+            'page': page,
+            'cp_max': CP_MAX,
+        })
+
+
 class ExamResultsExportView(View):
     """Download Rekap Hasil Ujian (.xlsx) via openpyxl."""
     def get(self, request, exam_id):
@@ -742,8 +775,10 @@ def build_exam_results_export(exam, allowed_class_ids=None):
     analysis_dict = calculate_distractor_analysis(
         exam, related_sch_ids, student_ids=None if allowed_class_ids is None else [s.id for s in students]
     )
+    kkm = SchoolSetting.get_settings().kkm
+    matrix = build_answer_matrix(exam, students, session_map, kkm=kkm)
     return generate_exam_results_excel(exam, participants_data, analysis_dict['analysis_data'],
-                                       kkm=SchoolSetting.get_settings().kkm)
+                                       kkm=kkm, answer_matrix=matrix)
 
 
 class DistractorAnalysisView(View):
