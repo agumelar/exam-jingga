@@ -111,14 +111,14 @@ def test_cp_summary_hidden_when_every_question_has_its_own_cp(world):
     subject, teacher, exam = world['subject'], world['teacher'], world['exam']
     for i in range(10):
         q = Question.objects.create(subject=subject, level=10, created_by=teacher, question_text=f'Tambahan {i}',
-                                    cp_code=f'Indikator {i}', option_a='a', option_b='b', correct_answer='A')
+                                    cp_name=f'Indikator {i}', option_a='a', option_b='b', correct_answer='A')
         ExamQuestion.objects.create(exam=exam, question=q, order_number=10 + i)
 
     m = _matrix(world, [])
 
     assert m['cp_count'] == 12 and m['cp_enabled'] is True
     q = Question.objects.create(subject=subject, level=10, created_by=teacher, question_text='Satu lagi',
-                                cp_code='Indikator lain', option_a='a', option_b='b', correct_answer='A')
+                                cp_name='Indikator lain', option_a='a', option_b='b', correct_answer='A')
     ExamQuestion.objects.create(exam=exam, question=q, order_number=30)
     assert _matrix(world, [])['cp_enabled'] is False
 
